@@ -13,6 +13,7 @@
 #include "codeplug/codeplug.h"
 #include "settings/settings.h"
 #include "aprs/aprs_igate.h"	// the digipeater modes are a setting
+#include "aprs/aprs_relay.h"
 #if CONFIG_APRS_AFSK
 #include "aprs/afsk.h"
 
@@ -77,6 +78,7 @@ typedef struct {
 	aprs_msg_t msgs[APRS_MESSAGES];
 	uint8_t nmsg;
 	aprs_dedup_t dedup_gate, dedup_digi, dedup_is;
+	aprs_relay_t relay;			// message store and forward (aprs.md 9.2)
 	afsk_demod_t demod;
 	bool rx_running;
 	uint16_t rx_peak;

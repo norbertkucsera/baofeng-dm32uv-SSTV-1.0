@@ -154,6 +154,10 @@
 #ifndef CONFIG_FOX
 #define CONFIG_FOX			0
 #endif
+// The FM parrot (core/parrot, docs/spec/parrot.md): records what is received and sends it back on the channel
+#ifndef CONFIG_PARROT
+#define CONFIG_PARROT			0
+#endif
 #ifndef CONFIG_TASK_STACKS
 #define CONFIG_TASK_STACKS		CONFIG_DEBUGLINK
 #endif
@@ -502,6 +506,9 @@
 #endif
 #if CONFIG_DEBUGLINK && !CONFIG_HOSTLINK
 #error "CONFIG_DEBUGLINK needs CONFIG_HOSTLINK"
+#endif
+#if CONFIG_PARROT && !CONFIG_APRS_RX
+#error "CONFIG_PARROT needs CONFIG_APRS_RX"
 #endif
 #if CONFIG_SSTV && !CONFIG_APRS_RX
 #error "CONFIG_SSTV needs CONFIG_APRS_RX"

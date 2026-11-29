@@ -19,8 +19,8 @@
 #include "sstv/sstv.h"
 
 #define SSTV_RX_SLOTS		2u	// slots 0 and 1: the screen's two layers, taking turns
-#define SSTV_SAVED_FIRST	2u	// slots 2..5: saved pictures
-#define SSTV_SAVED		4u
+#define SSTV_SAVED_FIRST	2u	// slots 2..4: saved pictures
+#define SSTV_SAVED		3u
 #define SSTV_SLOTS		(SSTV_RX_SLOTS + SSTV_SAVED)
 #define SSTV_SRC_SCREEN		0xFEu	// a send of the screen as it is (sstv_send)
 #define SSTV_ROW_BYTES		(SSTV_WIDTH_MAX * 2u)	// a stored row: RGB565, little endian
@@ -119,6 +119,8 @@ typedef struct {
 // Every poll: the receive service, a save, the header
 void sstv_poll(const sstv_radio_t *r, uint32_t now_ms);
 bool sstv_rx_active(void);
+// Its screen listens, or a picture is queued or going out: the parrot lets go of the receive path
+bool sstv_audio_wanted(void);
 // Drop everything now (the radio core is leaving FM)
 void sstv_release(void);
 

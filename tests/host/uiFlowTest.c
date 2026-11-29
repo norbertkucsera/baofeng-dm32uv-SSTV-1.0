@@ -59,7 +59,13 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
-#if CONFIG_FOX && !CONFIG_SSTV
+#if CONFIG_PARROT && !CONFIG_FOX && !CONFIG_SSTV
+	{ "Parrot shows as tool 12", "ok 6", "up", "screen=tools shows=12_Parrot", 2, false },
+	{ "Parrot opens from Tools", "ok 6", "up ok", "screen=parrot shows=Parrot shows=Parrot_unavailable", 3, false },	// the stand-in has no parrot behind it
+	{ "Parrot turns on with OK", "ok 6 up ok", "ok", "screen=parrot toast=Parrot_on:_it_will_transmit", 2, false },
+	{ "Parrot replay with nothing recorded", "ok 6 up ok", "ctx", "screen=parrot toast=Nothing_to_replay_now", 2, false },
+#endif
+#if CONFIG_FOX && !CONFIG_SSTV && !CONFIG_PARROT
 	{ "Fox hunt shows as tool 11", "ok 6", "up", "screen=tools shows=11_Fox_hunt", 2, false },
 	{ "Fox hunt opens from Tools", "ok 6", "up ok", "screen=fox shows=Fox_hunt", 3, false },
 	{ "Fox hunt tone toggles on OK", "ok 6 up ok", "ok", "screen=fox toast=Tone_on", 2, false },	// the stand-in reports the tone off
@@ -1104,6 +1110,7 @@ static const flow_t flows[] = {
 	{ "A interval", "", "ok 6 8 6", "aprs_interval=60", 4, false },
 	{ "A SmartBeaconing", "", "ok 6 8 7", "aprs_smart=1", 4, false },
 	{ "A send via DMR", "", "ok 6 8 8", "aprs_via=1", 4, false },
+	{ "A message relay turns on", "ok 6 8", "9", "focus=Message_relay shows=On", 1, false },
 	// Settings > Location: what every position report sends (the position service; ui_position.c). The page opens on
 	// Answer GPS requests (no GPS here: the rows above are dimmed); the position rows follow it
 	{ "L position source", "ok 7 5 down", "ok", "pos_source=1 shows=GPS", 1, false },

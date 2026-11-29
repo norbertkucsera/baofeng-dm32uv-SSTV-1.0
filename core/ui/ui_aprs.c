@@ -40,7 +40,7 @@ WEAK bool ui_svc_aprs_station_find(const char *call, aprs_station_t *out) { (voi
 WEAK bool ui_svc_aprs_range(const aprs_station_t *s, uint32_t *m, uint16_t *deg) { (void)s; (void)m; (void)deg; return false; }
 
 enum { AP_SEND, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS, AP_HEARD, AP_MUTE,
-       AP_COUNT };
+       AP_RELAY, AP_COUNT };
 
 // The rows this build shows, in order: the packet rows (SSID too) only with the AX.25 backend (CONFIG_APRS_AFSK),
 // "Send via" only when there is a choice (both backends built)
@@ -52,6 +52,9 @@ static const uint8_t rows[] = {
 	AP_INTERVAL, AP_SMART,
 #if CONFIG_APRS_AFSK && CONFIG_APRS_DMR
 	AP_VIA,
+#endif
+#if CONFIG_APRS_RX
+	AP_RELAY,	// message store and forward (aprs.md 9.2): before KISS, so the rows after it keep their places
 #endif
 	AP_KISS,
 #if CONFIG_APRS_AFSK
@@ -243,7 +246,7 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 		TRN(APRS_LABEL_INTERVAL, "Interval"),
 		TRN(APRS_LABEL_SMARTBEACONING, "SmartBeaconing"), TRN(APRS_LABEL_SEND_VIA, "Send via"),
 		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
-		TRN(APRS_LABEL_MUTE, "Mute APRS audio") };
+		TRN(APRS_LABEL_MUTE, "Mute APRS audio"), TRN(APRS_LABEL_RELAY, "Message relay") };
 	aprs_view_t v;
 	aprs_cfg_t c;
 	bool built = ui_svc_aprs_view(&v);
@@ -314,6 +317,16 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 	case AP_VIA: sb_str(&b, tr(via_names[c.via < APRS_VIA_COUNT ? c.via : 0])); break;
 	case AP_KISS: sb_str(&b, c.kiss ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off")); break;
 	case AP_MUTE: sb_str(&b, c.mute ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off")); break;
+	case AP_RELAY:
+		sb_str(&b, c.relay ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+#if CONFIG_APRS_RX
+		if (c.relay && v.relay_kept != 0) {
+			sb_str(&b, ", ");
+			sb_u32(&b, v.relay_kept, 1);
+			sb_str(&b, TR(APRS_VALUE_RELAY_KEPT, " kept"));
+		}
+#endif
+		break;
 	case AP_HEARD:
 		if (!CONFIG_APRS_RX) {
 			it->flags |= UI_ITEM_DIM;
@@ -382,6 +395,7 @@ static void aprs_select(uint16_t i, bool hold)
 	case AP_VIA: c.via = (uint8_t)((c.via + 1u) % APRS_VIA_COUNT); break;
 	case AP_KISS: c.kiss = !c.kiss; break;
 	case AP_MUTE: c.mute = !c.mute; break;
+	case AP_RELAY: c.relay = !c.relay; break;
 	case AP_HEARD:
 		if (!CONFIG_APRS_RX) {
 			ui_toast(TR(APRS_WHY_CANT_RECEIVE, "This radio can't receive APRS"));

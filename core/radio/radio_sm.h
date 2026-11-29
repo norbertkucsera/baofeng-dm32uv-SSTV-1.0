@@ -610,10 +610,11 @@ typedef struct {
 	uint32_t aprs_rand;		// p-persistence
 	aprs_rf_job_t aprs_job;
 #endif
-#if CONFIG_SSTV
-	// An SSTV picture sent on the channel (core/sstv, docs/spec/sstv.md 5.2)
-	uint8_t sstv_phase;		// SSTV_RF_* in radio_sm.c, 0 = none
-	uint32_t sstv_ms;		// start of the current phase
+#if CONFIG_SSTV || CONFIG_PARROT
+	// An audio send on the channel: an SSTV picture (docs/spec/sstv.md 5.2) or the parrot's replay (parrot.md 4)
+	uint8_t aj_phase;		// AJ_* in radio_sm.c, 0 = none
+	uint8_t aj_job;			// which service's
+	uint32_t aj_ms;			// start of the current phase
 #endif
 	bool tx_no_ptt;		// on the air without PTT (a DMR data burst list): not the user's transmission, no "after PTT"
 #if CONFIG_SATELLITE_TLE

@@ -77,6 +77,12 @@ void debuglink_view_aprs(uint8_t part, dl_text_t *t)
 	dl_text(t, "aprs.msg_pending=%u\naprs.msg_tries=%u\naprs.msg_acked=%u\naprs.rx_listening=%u\n", v.msg_pending,
 		v.msg_tries, v.msg_acked, aprs_rx_listening() ? 1u : 0u);
 #if CONFIG_APRS_RX
+	{
+		aprs_cfg_t rc;
+		aprs_get_cfg(&rc);
+		dl_text(t, "aprs.relay=%u\naprs.relay_kept=%u\naprs.relay_delivered=%u\n", rc.relay ? 1u : 0u, v.relay_kept,
+			(unsigned)v.relay_delivered);
+	}
 	aprs_rx_stats_t rs;
 	aprs_rx_stats(&rs);
 	dl_text(t, "aprs.rx_peak=%u\naprs.rx_bits=%u\naprs.rx_hdlc_frames=%u\naprs.rx_fcs_errors=%u\naprs.rx_aborts=%u\n"

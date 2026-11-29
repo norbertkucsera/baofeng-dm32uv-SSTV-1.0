@@ -24,6 +24,7 @@
 #define HDR_MAGIC	0x56545353u	// "SSTV"
 #define HDR_VERSION	2u
 #define NO_SLOT		0xFFu
+#define HDR_RECORDS	6u		// slot records in the header: six since version 2 (four saved then), the sixth unused
 
 typedef struct {
 	uint32_t magic;
@@ -35,9 +36,11 @@ typedef struct {
 		uint8_t valid;
 		uint8_t mode;
 		uint16_t rows;
-	} slot[SSTV_SLOTS];
+	} slot[HDR_RECORDS];
 	uint32_t crc;
 } hdr_t;
+
+_Static_assert(SSTV_SLOTS <= HDR_RECORDS, "the header holds a record for every slot");
 
 typedef union {
 	struct {
@@ -503,6 +506,11 @@ void sstv_poll(const sstv_radio_t *r, uint32_t now_ms)
 bool sstv_rx_active(void)
 {
 	return s.rx_on;
+}
+
+bool sstv_audio_wanted(void)
+{
+	return s.listen_req || s.tx_req || s.tx_on;
 }
 
 void sstv_release(void)

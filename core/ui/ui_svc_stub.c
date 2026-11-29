@@ -236,6 +236,15 @@ bool ui_svc_ram_set(uint8_t id, int32_t value)
 WEAK int32_t ui_svc_setting_get(uint8_t id) { return ui_svc_ram_get(id); }
 WEAK bool ui_svc_setting_set(uint8_t id, int32_t value) { return ui_svc_ram_set(id, value); }
 
+#if CONFIG_PARROT
+WEAK void ui_svc_parrot_enable(bool on) { (void)on; }
+WEAK bool ui_svc_parrot_replay(void) { return false; }
+WEAK bool ui_svc_parrot_status(parrot_status_t *st)
+{
+	memset(st, 0, sizeof(*st));
+	return false;
+}
+#endif
 #if CONFIG_FOX
 WEAK void ui_svc_fox_enable(bool on) { (void)on; }
 WEAK void ui_svc_fox_tone(bool on) { (void)on; }

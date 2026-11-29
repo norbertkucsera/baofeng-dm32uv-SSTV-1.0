@@ -1290,6 +1290,13 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 #endif
 		return;
 	}
+#if CONFIG_PARROT
+	{
+		parrot_status_t ps;
+		if (ui_svc_parrot_status(&ps) && ps.on)
+			x = gfx_text(f, x, y, TR(HOME_CHIP_PARROT, "Parrot"), ui_col.warn) + f->w;	// it may transmit by itself
+	}
+#endif
 	sb_init(&b, buf, sizeof buf);
 	bool tone_temp = (v->temp & (RADIO_TEMP_TX_TONE | RADIO_TEMP_RX_TONE)) != 0;
 	if (tone_temp)

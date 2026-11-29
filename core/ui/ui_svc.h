@@ -254,6 +254,13 @@ bool ui_svc_sstv_row(uint16_t *row, uint16_t *rgb565);	// the next received row 
 bool ui_svc_sstv_screen_row(uint16_t row, uint16_t *rgb565);	// the screen's row (a flash read); false: black
 bool ui_svc_sstv_slot_row(uint8_t slot, uint16_t row, uint16_t *rgb565);	// a saved picture's row (a flash read)
 #endif
+#if CONFIG_PARROT
+#include "parrot/parrot.h"
+// The FM parrot (core/parrot/parrot_ui.c, docs/spec/parrot.md): the screen's calls
+void ui_svc_parrot_enable(bool on);
+bool ui_svc_parrot_replay(void);		// the last recording again; false: none, or not now
+bool ui_svc_parrot_status(parrot_status_t *st);	// false: no parrot here
+#endif
 #if CONFIG_FOX
 #include "fox/fox.h"
 // Fox hunting (core/fox/fox_ui.c, docs/spec/fox-hunt.md): the screen's calls

@@ -1192,6 +1192,53 @@ static void test_stations_digi_igate(void)
 #endif
 
 #if CONFIG_APRS_RX
+// Message store and forward (aprs.md 9.2), on the configured path: a message heard without its ack is kept, the sender told, and handed to
+// the addressee as a third-party packet once it is heard; its ack goes back to the sender the same way
+static void test_relay(void)
+{
+	reset();
+	aprs_set_test_call("Q1TST");
+	configure(0, false);
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.relay = true;
+	aprs_set_cfg(&c, now);
+	aprs_get_cfg(&c);
+	CHECK(c.relay);
+	rx_line("Q1AAA>APZTST::Q1BBB    :Meet at the hut{12");
+	run(60000);
+	CHECK(nframes == 0);		// watching for the ack
+	CHECK(wait_start(1, 150000));	// three minutes on: the sender is told
+	wait_idle();
+	CHECK(nframes == 1 && strcmp(frames[0], "Q1TST-7>" APRS_TOCALL ",WIDE1-1,WIDE2-1::Q1AAA    :Q1BBB not reached, kept by Q1TST-7") == 0);
+	aprs_view_t v;
+	aprs_get_view(&v);
+	CHECK(v.relay_kept == 1);
+	// The addressee heard: the message handed over
+	nframes = 0;
+	rx_line("Q1BBB>APZTST:>Back in range");
+	CHECK(wait_start(2, 10000));
+	wait_idle();
+	CHECK(nframes == 1 &&
+	      strcmp(frames[0], "Q1TST-7>" APRS_TOCALL ",WIDE1-1,WIDE2-1:}Q1AAA>" APRS_TOCALL ",Q1TST-7*::Q1BBB    :Meet at the hut{12") == 0);
+	// Its ack: kept for the sender, handed over when the sender is heard
+	nframes = 0;
+	rx_line("Q1BBB>APZTST::Q1AAA    :ack12");
+	run(5000);
+	CHECK(nframes == 0);
+	aprs_get_view(&v);
+	CHECK(v.relay_delivered == 1 && v.relay_kept == 1);
+	rx_line("Q1AAA>APZTST:>Still here");
+	CHECK(wait_start(3, 10000));
+	wait_idle();
+	CHECK(nframes == 1 && strcmp(frames[0], "Q1TST-7>" APRS_TOCALL ",WIDE1-1,WIDE2-1:}Q1BBB>" APRS_TOCALL ",Q1TST-7*::Q1AAA    :ack12") == 0);
+	// Off: nothing more
+	c.relay = false;
+	aprs_set_cfg(&c, now);
+}
+#endif
+
+#if CONFIG_APRS_RX
 static unsigned station_locks, station_unlocks;
 static bool station_locked;
 
@@ -2304,6 +2351,7 @@ int main(void)
 	test_rf_failures();
 #if CONFIG_APRS_RX
 	test_stations_digi_igate();
+	test_relay();
 	test_rx_stream();
 	test_rx_release_on_retune();
 	test_mute();

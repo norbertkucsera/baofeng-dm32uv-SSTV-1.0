@@ -133,7 +133,7 @@ const board_t board = {
 #if CONFIG_APRS_AFSK
 	.afsk = &hrc_afsk,
 #endif
-#if CONFIG_SSTV
+#if CONFIG_SSTV || CONFIG_PARROT
 	.audio_tap = &hrc_afsk_tap,	// PCM into the FM modulator through the APRS prompt FIFO path (sstv.md 5)
 #endif
 #if CONFIG_HOSTLINK
@@ -238,8 +238,9 @@ void board_early_init(void)
 // "EEPROM" image at 0x700000, a decoded calibration copy from other firmware left alone at 0x710000, the settings ring
 // and the sector journal after it, optional satellite snapshots at 0x71B000..0x71DFFF, the stub write-test sectors at
 // 0x71E000..0x71FFFF, the 1 MB open-firmware "flash" image at 0x720000 with room above it for the DMR ID database, the
-// native codeplug in the last 1 MB (the SSTV pictures instead when built with SSTV). The factory calibration
-// is read only, so the open-firmware CPS gets no calibration window
+// native codeplug in the last 1 MB (the SSTV pictures and the parrot's recording instead when built with either). The
+// factory calibration is read only, so the open-firmware CPS gets no calibration window
+#define DM32_MEDIA	(CONFIG_SSTV || CONFIG_PARROT)
 static const hal_flash_map_t flash_map = {
 	.settings_addr = 0x711000u,
 	.settings_size = 0x008000u,	// 8 sectors
@@ -252,9 +253,11 @@ static const hal_flash_map_t flash_map = {
 	.calibration_addr = 0,
 	.calibration_size = 0,
 	.native_addr = 0xF00000u,
-	.native_size = CONFIG_SSTV ? 0u : 0x100000u,
+	.native_size = DM32_MEDIA ? 0u : 0x100000u,
 	.picture_addr = CONFIG_SSTV ? 0xF00000u : 0u,
-	.picture_size = CONFIG_SSTV ? 0x100000u : 0u,	// a header sector and six 160 KB slots (320 x 256 RGB565)
+	.picture_size = CONFIG_SSTV ? 0x0C9000u : 0u,	// a header sector and five 160 KB slots (320 x 256 RGB565)
+	.recording_addr = CONFIG_PARROT ? 0xFC9000u : 0u,
+	.recording_size = CONFIG_PARROT ? 0x037000u : 0u,	// 220 KB: 56 s of 4-bit ADPCM at 8 kHz
 };
 static const hrc_flash_cfg_t flash_cfg = {
 	.cs_pin = PIN_FLASH_CS,

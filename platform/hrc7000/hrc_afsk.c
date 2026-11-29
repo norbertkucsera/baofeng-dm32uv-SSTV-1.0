@@ -30,7 +30,7 @@ static const uint8_t *tones;
 static uint16_t nbits;
 static int16_t amp;
 static volatile bool busy;
-#if CONFIG_SSTV
+#if CONFIG_SSTV || CONFIG_PARROT
 static volatile audio_tap_pull_t pull_fn;	// fm_tx_inject: chunks come from it instead of afsk_mod (no end)
 #endif
 static bool routed;
@@ -50,7 +50,7 @@ static void fill(void)
 			if (done) {
 				return;
 			}
-#if CONFIG_SSTV
+#if CONFIG_SSTV || CONFIG_PARROT
 			if (pull_fn != NULL) {
 				pull_fn(chunk, C7_PROMPT_CHUNK);
 				pending = true;
@@ -67,7 +67,7 @@ static void fill(void)
 			}
 			pending = true;
 		}
-#if CONFIG_SSTV
+#if CONFIG_SSTV || CONFIG_PARROT
 push:
 #endif
 		if (!hrc_prompt_push(modem, chunk)) {	// waits after the FIFO showed room (prompt_fifo.h)
@@ -94,7 +94,7 @@ void hrc_afsk_attach(hrc7000_t *m, const hrc_afsk_board_t *b)
 {
 	modem = m;
 	hooks = b;
-#if CONFIG_SSTV
+#if CONFIG_SSTV || CONFIG_PARROT
 	// The nominal deviation (60 % of the 5 kHz peak) is about level 47 of the tones' scale (level 50 = 3.2 kHz peak)
 	hrc_afsk_tap.fm_tx_nominal_peak = (int16_t)(47 * b->amp_per_level);
 #endif
@@ -149,7 +149,7 @@ static bool tx_busy(void)
 	return busy;
 }
 
-#if CONFIG_SSTV
+#if CONFIG_SSTV || CONFIG_PARROT
 static void tx_stop(void);
 
 // hal_audio_tap_t.fm_tx_inject: the caller's PCM through the prompt FIFO, the same path and timer as the tones, until
@@ -191,7 +191,7 @@ static void tx_stop(void)
 	uint32_t s = hrc_irq_save();
 	hrc_timer_stop(TIMER_AFSK);
 	busy = false;
-#if CONFIG_SSTV
+#if CONFIG_SSTV || CONFIG_PARROT
 	pull_fn = NULL;
 #endif
 	hrc_irq_restore(s);

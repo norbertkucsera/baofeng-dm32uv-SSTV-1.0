@@ -27,7 +27,7 @@ void hrc_afsk_attach(hrc7000_t *modem, const hrc_afsk_board_t *board);
 
 // Receive works only with CONFIG_APRS_RX and the DMR glue's system interrupt (CONFIG_DMR); otherwise rx_start is NULL
 extern const hal_afsk_t hrc_afsk;
-#if CONFIG_SSTV
+#if CONFIG_SSTV || CONFIG_PARROT
 // MCU audio into the FM modulator through the same prompt FIFO (hal_audio_tap.h fm_tx_inject), for SSTV
 #include "hal_audio_tap.h"
 extern hal_audio_tap_t hrc_afsk_tap;

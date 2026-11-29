@@ -123,6 +123,15 @@ On a DMR channel, a DMR APRS position another radio sends (some makes send it as
 is listed under the sender's callsign when its DMR ID is in the radio's DMR ID database, else under the DMR ID. This
 works whatever the receive setting. **Stations heard** shows the station and when it was heard, not its position.
 
+## Message relay
+
+A radio left on the APRS frequency with **Message relay** on (on the APRS page) carries messages between stations that
+can't hear each other, for example on a hike with a radio at a high point. When it hears a message whose
+acknowledgment doesn't come within 3 minutes, it keeps it and tells the sender ("YO5BBB not reached, kept by ...").
+As soon as it hears the addressee again, it hands the message over, and brings the addressee's acknowledgment back to
+the sender the same way. It keeps up to 8 messages for a day; turning the radio off forgets them. The row shows how
+many it keeps. The stations themselves need nothing special: any APRS radio that takes messages works.
+
 ## Triggers
 
 Automatic beacons go out at the interval, or with SmartBeaconing by speed and turns. Never more often than every

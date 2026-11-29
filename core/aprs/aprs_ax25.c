@@ -29,7 +29,7 @@
 #define MSG_DUP_MS	30000u
 #define IDENT_CHECK_MS	5000u
 
-enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI };
+enum { K_BEACON, K_STATUS, K_MSG, K_ACK, K_HOST, K_GATE, K_DIGI, K_RELAY };
 
 static uint8_t rf_block(void);
 
@@ -542,6 +542,8 @@ void aprs_ax25_view(aprs_view_t *v)
 #if CONFIG_APRS_RX
 	v->stations = aprs_s.nst;
 	v->messages = aprs_s.nmsg;
+	v->relay_kept = aprs_relay_count(&aprs_s.relay);
+	v->relay_delivered = aprs_s.relay.delivered;
 	for (uint8_t i = 0; i < aprs_s.nmsg; i++) {
 		v->unread = (uint8_t)(v->unread + (aprs_s.msgs[i].read ? 0u : 1u));
 	}
@@ -567,6 +569,42 @@ void aprs_ax25_poll(uint32_t now_ms)
 		aprs_ax25_identity();
 	}
 }
+
+#if CONFIG_APRS_RX
+static bool heard(const char *call, uint8_t ssid, uint32_t secs, bool direct_only);
+static void addr_text(const ax25_addr_t *x, char *out);
+
+// The relay's station list look-up: "CALL-N" heard within secs, directly or through a digipeater
+static bool relay_heard(const char *call, uint32_t secs, void *ctx)
+{
+	(void)ctx;
+	ax25_addr_t a;
+	if (!ax25_addr_parse(call, strlen(call), &a)) {
+		return false;
+	}
+	return heard(a.call, a.ssid, secs, false);
+}
+
+// One relay packet a tick, while we may transmit: a hand-over as a third-party packet, or a notice to a sender
+static void relay_tick(uint32_t now_ms)
+{
+	if (!aprs_s.cfg.relay || !aprs_s.me_ok || aprs_s.block != APRS_OK || aprs_s.qn >= QUEUE_LEN) {
+		return;
+	}
+	char me[AX25_CALL_LEN + 4];
+	addr_text(&aprs_s.me, me);
+	aprs_relay_out_t o;
+	if (!aprs_relay_next(&aprs_s.relay, me, now_ms, relay_heard, NULL, &o)) {
+		return;
+	}
+	size_t n = o.kind == APRS_RELAY_OUT_DELIVER ?
+		aprs_relay_info(&o, me, APRS_TOCALL, aprs_s.info, sizeof(aprs_s.info)) :
+		aprs_build_message(o.to, o.text, NULL, aprs_s.info, sizeof(aprs_s.info));	// a notice: no ack asked
+	if (n != 0 && queue_frame(K_RELAY, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n)) {
+		aprs_changed();
+	}
+}
+#endif
 
 void aprs_ax25_tick(uint32_t now_ms)
 {
@@ -594,6 +632,9 @@ void aprs_ax25_tick(uint32_t now_ms)
 		aprs_s.block = block;
 		aprs_changed();
 	}
+#if CONFIG_APRS_RX
+	relay_tick(now_ms);
+#endif
 }
 
 void aprs_ax25_service(void)
@@ -862,6 +903,17 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	station_update(&f, &p);
 	if (p.type == APRS_T_MESSAGE && aprs_s.me_ok) {
 		message_in(&f, &p);
+	}
+	if (aprs_s.cfg.relay && aprs_s.me_ok) {
+		// Store and forward (aprs.md 9.2): what is kept for this station goes out, and others' plain messages are
+		// watched for their acks
+		char from[AX25_CALL_LEN + 4], me[AX25_CALL_LEN + 4];
+		addr_text(&f.src, from);
+		addr_text(&aprs_s.me, me);
+		aprs_relay_heard(&aprs_s.relay, from, now_ms);
+		if (p.type == APRS_T_MESSAGE) {
+			aprs_relay_message(&aprs_s.relay, me, from, &p, now_ms);
+		}
 	}
 	if (p.type == APRS_T_THIRD_PARTY && aprs_s.me_ok) {
 		third_party_in(&f);

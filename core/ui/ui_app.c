@@ -2775,6 +2775,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 #if CONFIG_SSTV
 	fast = fast || stack[sp].scr == SCR_SSTV_RX || stack[sp].scr == SCR_SSTV_TX;	// the progress line while a picture comes in or goes out
 #endif
+#if CONFIG_PARROT
+	fast = fast || stack[sp].scr == SCR_PARROT;	// its recording and replay times
+#endif
 #if CONFIG_FOX
 	fast = fast || stack[sp].scr == SCR_FOX;	// the meter and its history move every point
 #endif

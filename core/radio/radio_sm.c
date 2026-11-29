@@ -95,6 +95,9 @@ static void cw_cancel(radio_sm_t *sm);
 #if CONFIG_FOX
 #include "fox/fox.h"
 #endif
+#if CONFIG_PARROT
+#include "parrot/parrot.h"
+#endif
 #if CONFIG_POSITION
 #include "position/position.h"		// our position for DMR GPS Info and LRRP (docs/spec/position.md)
 #endif
@@ -979,6 +982,11 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_SSTV
 	if (sm->view.ch.mode != RADIO_MODE_FM) {
 		sstv_release();		// off FM: its memory is the DMR vocoder's again, its audio path the board's
+	}
+#endif
+#if CONFIG_PARROT
+	if (sm->view.ch.mode != RADIO_MODE_FM) {
+		parrot_release();	// the same for the parrot
 	}
 #endif
 	if (radio_listen_band(sm->view.ch.rx_hz)) {
@@ -6124,20 +6132,86 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 static inline void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
 #endif
 
+#if CONFIG_SSTV || CONFIG_PARROT
+// --- Audio sends: an SSTV picture (core/sstv, docs/spec/sstv.md 5.2) or the parrot's replay (core/parrot,
+// docs/spec/parrot.md 4) ---
+// What a service queued goes out on the user's FM channel, with its tone and power, once the radio is idle there:
+// keyed like a PTT transmission (the radio's own, tx_auto), then the service's PCM into the modulator through the
+// board's audio tap. Any user request or PTT cuts it short, as for APRS. One send at a time.
+
+enum { AJ_OFF, AJ_WAIT, AJ_KEYUP, AJ_SEND, AJ_DRAIN };
+enum { AJ_ERR_NONE, AJ_ERR_TX, AJ_ERR_NO_MEMORY, AJ_ERR_BUSY };
+
+#define AJ_WAIT_MAX_MS		10000u	// the channel busy this long: give up
+#define AJ_DRAIN_MS		60u	// the FIFO plays out after the last sample
+#define AJ_SLACK_MS		10000u	// past the send's length: something is stuck
+
+typedef struct {
+	bool (*pending)(void);
+	bool (*check)(uint16_t tot_s);		// false: refused (the service has ended it)
+	void (*release)(void);			// its receive path off before the transmitter keys
+	bool (*begin)(int16_t amp);
+	void (*fill)(void);
+	void (*pull)(int16_t *pcm, uint16_t n);
+	bool (*done)(void);
+	void (*end)(uint8_t err);		// AJ_ERR_*
+	uint32_t (*length_ms)(void);
+	uint16_t keyup_ms;			// carrier up before the audio
+} audio_job_t;
+
 #if CONFIG_SSTV
-// --- SSTV sends (core/sstv, docs/spec/sstv.md 5.2) ---
-// A picture the SSTV screen queued goes out on the user's FM channel, with its tone and power, once the radio is idle
-// there: keyed like a PTT transmission (the radio's own, tx_auto), then the encoder's PCM into the modulator through the
-// board's audio tap. Any user request or PTT cuts it short, as for APRS.
+static void sstv_job_end(uint8_t err)
+{
+	static const sstv_err_t map[] = { SSTV_ERR_NONE, SSTV_ERR_TX, SSTV_ERR_NO_MEMORY, SSTV_ERR_BUSY };
+	sstv_tx_end(map[err < 4u ? err : AJ_ERR_TX]);
+}
 
-enum { SSTV_RF_OFF, SSTV_RF_WAIT, SSTV_RF_KEYUP, SSTV_RF_SEND, SSTV_RF_DRAIN };
+static uint32_t sstv_job_length(void)
+{
+	sstv_status_t st;
+	sstv_get_status(&st);
+	return sstv_duration_ms(sstv_mode((sstv_mode_id_t)st.tx_mode));
+}
 
-#define SSTV_WAIT_MAX_MS	10000u	// the channel busy this long: give up
-#define SSTV_KEYUP_MS		150u	// carrier up before the VIS header
-#define SSTV_DRAIN_MS		60u	// the FIFO plays out after the last sample
-#define SSTV_SLACK_MS		10000u	// past the mode's length: something is stuck
+static const audio_job_t sstv_job = {
+	sstv_tx_pending, sstv_tx_check, sstv_release, sstv_tx_begin, sstv_tx_fill, sstv_tx_pull, sstv_tx_done,
+	sstv_job_end, sstv_job_length, 150u,	// carrier up before the VIS header
+};
+#endif
 
-static bool sstv_can_key(const radio_sm_t *sm)
+#if CONFIG_PARROT
+static void parrot_job_end(uint8_t err)
+{
+	static const parrot_err_t map[] = { PARROT_ERR_NONE, PARROT_ERR_TX, PARROT_ERR_NO_MEMORY, PARROT_ERR_BUSY };
+	parrot_tx_end(map[err < 4u ? err : AJ_ERR_TX]);
+}
+
+static void parrot_job_release(void)
+{
+	// its receive path only: the replay itself is what keys up
+}
+
+static const audio_job_t parrot_job = {
+	parrot_tx_pending, parrot_tx_check, parrot_job_release, parrot_tx_begin, parrot_tx_fill, parrot_tx_pull,
+	parrot_tx_done, parrot_job_end, parrot_tx_limit_ms, 200u,	// carrier up before the voice: squelches open
+};
+#endif
+
+static const audio_job_t *const audio_jobs[] = {
+#if CONFIG_SSTV
+	&sstv_job,
+#endif
+#if CONFIG_PARROT
+	&parrot_job,
+#endif
+};
+
+static const audio_job_t *aj_job(const radio_sm_t *sm)
+{
+	return sm->aj_job < sizeof(audio_jobs) / sizeof(audio_jobs[0]) ? audio_jobs[sm->aj_job] : NULL;
+}
+
+static bool aj_can_key(const radio_sm_t *sm)
 {
 	const hal_audio_tap_t *tap = board.audio_tap;
 	return sm->view.ch.mode == RADIO_MODE_FM && sm->view.state == RS_IDLE && !sm->ptt && !sm->hotspot &&
@@ -6150,18 +6224,19 @@ static bool sstv_can_key(const radio_sm_t *sm)
 	       ;
 }
 
-static void sstv_rf_end(radio_sm_t *sm, sstv_err_t err, uint32_t now_ms)
+static void aj_end(radio_sm_t *sm, uint8_t err, uint32_t now_ms)
 {
-	uint8_t phase = sm->sstv_phase;
-	if (phase == SSTV_RF_OFF) {
+	uint8_t phase = sm->aj_phase;
+	const audio_job_t *j = aj_job(sm);
+	if (phase == AJ_OFF || j == NULL) {
 		return;
 	}
-	sm->sstv_phase = SSTV_RF_OFF;
-	if (phase >= SSTV_RF_SEND) {
+	sm->aj_phase = AJ_OFF;
+	if (phase >= AJ_SEND) {
 		board.audio_tap->fm_tx_inject(NULL, AUDIO_TAP_FLAT);
 	}
-	sstv_tx_end(err);
-	if (phase >= SSTV_RF_KEYUP) {
+	j->end(err);
+	if (phase >= AJ_KEYUP) {
 		board.radio->tx_off();
 		sm->tx_end_ms = now_ms;
 		sm->view.state = RS_IDLE;
@@ -6172,39 +6247,67 @@ static void sstv_rf_end(radio_sm_t *sm, sstv_err_t err, uint32_t now_ms)
 	changed(sm);
 }
 
-static void sstv_rf_abort(radio_sm_t *sm, uint32_t now_ms)
+static void aj_abort(radio_sm_t *sm, uint32_t now_ms)
 {
-	sstv_rf_end(sm, SSTV_ERR_NONE, now_ms);
+	aj_end(sm, AJ_ERR_NONE, now_ms);
 }
 
-// Every poll: the receive service, and a queued send started or moved on
-static void sstv_radio_poll(radio_sm_t *sm, uint32_t now_ms)
+// Every poll: the services' receive side, and a queued send started or moved on
+static void aj_radio_poll(radio_sm_t *sm, uint32_t now_ms)
 {
-	sstv_radio_t r;
-	r.fm = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && sm->aprs_phase == APRS_RF_OFF &&
-	       (sm->view.state == RS_IDLE || sm->view.state == RS_RX);
-	r.aprs_rx = aprs_rx_listening();
-	r.tx = sm->view.state == RS_TX || sm->view.state == RS_TX_DENIED || sm->sstv_phase != SSTV_RF_OFF;
-	sstv_poll(&r, now_ms);
+	bool fm = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && sm->aprs_phase == APRS_RF_OFF &&
+		  (sm->view.state == RS_IDLE || sm->view.state == RS_RX);
+	bool tx = sm->view.state == RS_TX || sm->view.state == RS_TX_DENIED || sm->aj_phase != AJ_OFF;
+#if CONFIG_PARROT
+	{
+		// First: it lets go of the receive path when SSTV wants it
+		parrot_radio_t r;
+		r.fm = fm;
+		r.rx_open = sm->view.state == RS_RX;
+		r.tx = tx;
+		r.aprs_rx = aprs_rx_listening();
+#if CONFIG_SSTV
+		r.sstv = sstv_audio_wanted();
+#else
+		r.sstv = false;
+#endif
+		r.tot_s = sm->view.tot_s;
+		parrot_poll(&r, now_ms);
+	}
+#endif
+#if CONFIG_SSTV
+	{
+		sstv_radio_t r;
+		r.fm = fm;
+		r.aprs_rx = aprs_rx_listening();
+		r.tx = tx;
+		sstv_poll(&r, now_ms);
+	}
+#endif
 
-	switch (sm->sstv_phase) {
-	case SSTV_RF_OFF:
-		if (sstv_tx_pending()) {
-			sm->sstv_phase = SSTV_RF_WAIT;
-			sm->sstv_ms = now_ms;
-		}
-		break;
-	case SSTV_RF_WAIT:
-		if (!sstv_tx_pending()) {
-			sm->sstv_phase = SSTV_RF_OFF;		// cancelled
-		} else if (sstv_can_key(sm)) {
-			if (!sstv_tx_check(sm->view.tot_s)) {
-				sm->sstv_phase = SSTV_RF_OFF;
+	switch (sm->aj_phase) {
+	case AJ_OFF:
+		for (uint8_t i = 0; i < sizeof(audio_jobs) / sizeof(audio_jobs[0]); i++) {
+			if (audio_jobs[i]->pending()) {
+				sm->aj_job = i;
+				sm->aj_phase = AJ_WAIT;
+				sm->aj_ms = now_ms;
 				break;
 			}
-			sstv_release();				// the receive path off before the transmitter keys
-			sm->sstv_phase = SSTV_RF_KEYUP;
-			sm->sstv_ms = now_ms;
+		}
+		break;
+	case AJ_WAIT: {
+		const audio_job_t *j = aj_job(sm);
+		if (!j->pending()) {
+			sm->aj_phase = AJ_OFF;		// cancelled
+		} else if (aj_can_key(sm)) {
+			if (!j->check(sm->view.tot_s)) {
+				sm->aj_phase = AJ_OFF;
+				break;
+			}
+			j->release();				// the receive path off before the transmitter keys
+			sm->aj_phase = AJ_KEYUP;
+			sm->aj_ms = now_ms;
 			sm->view.state = RS_TX;
 			sm->view.tx_auto = true;
 			sm->view.last_tx_ms = now_ms != 0 ? now_ms : 1;
@@ -6213,56 +6316,54 @@ static void sstv_radio_poll(radio_sm_t *sm, uint32_t now_ms)
 			changed(sm);
 			const channel_t *ch = &sm->view.ch;
 			if (!key_tx(sm, ch->tx_hz, (radio_bw_t)ch->bw, sm->view.power, &ch->tx_tone)) {
-				sstv_rf_end(sm, SSTV_ERR_TX, now_ms);
+				aj_end(sm, AJ_ERR_TX, now_ms);
 			}
-		} else if (now_ms - sm->sstv_ms > SSTV_WAIT_MAX_MS) {
-			sm->sstv_phase = SSTV_RF_OFF;
-			sstv_tx_end(SSTV_ERR_BUSY);
+		} else if (now_ms - sm->aj_ms > AJ_WAIT_MAX_MS) {
+			sm->aj_phase = AJ_OFF;
+			j->end(AJ_ERR_BUSY);
 		}
 		break;
+	}
 	default:
 		break;
 	}
 }
 
-// Every poll while keyed for SSTV (instead of the squelch, scan and time-out)
-static void sstv_rf_service(radio_sm_t *sm, uint32_t now_ms)
+// Every poll while keyed for a send (instead of the squelch, scan and time-out)
+static void aj_rf_service(radio_sm_t *sm, uint32_t now_ms)
 {
 	const hal_audio_tap_t *tap = board.audio_tap;
-	switch (sm->sstv_phase) {
-	case SSTV_RF_KEYUP: {
-		if (now_ms - sm->sstv_ms < SSTV_KEYUP_MS) {
+	const audio_job_t *j = aj_job(sm);
+	switch (sm->aj_phase) {
+	case AJ_KEYUP: {
+		if (now_ms - sm->aj_ms < j->keyup_ms) {
 			return;
 		}
 		int16_t amp = tap->fm_tx_nominal_peak != 0 ? tap->fm_tx_nominal_peak : 450;
-		if (!sstv_tx_begin(amp)) {
-			sstv_rf_end(sm, SSTV_ERR_NO_MEMORY, now_ms);
+		if (!j->begin(amp)) {
+			aj_end(sm, AJ_ERR_NO_MEMORY, now_ms);
 			return;
 		}
-		if (!tap->fm_tx_inject(sstv_tx_pull, AUDIO_TAP_FLAT)) {
-			sstv_rf_end(sm, SSTV_ERR_TX, now_ms);
+		if (!tap->fm_tx_inject(j->pull, AUDIO_TAP_FLAT)) {
+			aj_end(sm, AJ_ERR_TX, now_ms);
 			return;
 		}
-		sm->sstv_phase = SSTV_RF_SEND;
-		sm->sstv_ms = now_ms;
+		sm->aj_phase = AJ_SEND;
+		sm->aj_ms = now_ms;
 		break;
 	}
-	case SSTV_RF_SEND: {
-		sstv_tx_fill();
-		sstv_status_t st;
-		sstv_get_status(&st);
-		uint32_t limit = sstv_duration_ms(sstv_mode((sstv_mode_id_t)st.tx_mode)) + SSTV_SLACK_MS;
-		if (sstv_tx_done()) {
-			sm->sstv_phase = SSTV_RF_DRAIN;
-			sm->sstv_ms = now_ms;
-		} else if (now_ms - sm->sstv_ms > limit) {
-			sstv_rf_end(sm, SSTV_ERR_TX, now_ms);
+	case AJ_SEND:
+		j->fill();
+		if (j->done()) {
+			sm->aj_phase = AJ_DRAIN;
+			sm->aj_ms = now_ms;
+		} else if (now_ms - sm->aj_ms > j->length_ms() + AJ_SLACK_MS) {
+			aj_end(sm, AJ_ERR_TX, now_ms);
 		}
 		break;
-	}
-	case SSTV_RF_DRAIN:
-		if (now_ms - sm->sstv_ms >= SSTV_DRAIN_MS) {
-			sstv_rf_end(sm, SSTV_ERR_NONE, now_ms);
+	case AJ_DRAIN:
+		if (now_ms - sm->aj_ms >= AJ_DRAIN_MS) {
+			aj_end(sm, AJ_ERR_NONE, now_ms);
 		}
 		break;
 	default:
@@ -6270,7 +6371,7 @@ static void sstv_rf_service(radio_sm_t *sm, uint32_t now_ms)
 	}
 }
 #else
-static inline void sstv_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
+static inline void aj_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
 #endif
 
 #if CONFIG_APRS
@@ -6292,8 +6393,14 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 	r.fm_rx = sm->aprs_phase == APRS_RF_OFF && sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot &&
 		  sm->view.state != RS_TX;
 #if CONFIG_SSTV
-	r.fm_rx = r.fm_rx && !sstv_rx_active() && sm->sstv_phase == 0;	// SSTV has the receive path, or the transmitter
-	r.can_rf = r.can_rf && sm->sstv_phase == 0;
+	r.fm_rx = r.fm_rx && !sstv_rx_active();		// SSTV has the receive path
+#endif
+#if CONFIG_PARROT
+	r.fm_rx = r.fm_rx && !parrot_rx_active();	// ... or the parrot
+#endif
+#if CONFIG_SSTV || CONFIG_PARROT
+	r.fm_rx = r.fm_rx && sm->aj_phase == 0;		// a send has the transmitter
+	r.can_rf = r.can_rf && sm->aj_phase == 0;
 #endif
 	r.rx_hz = sm->view.ch.rx_hz;
 #endif
@@ -7094,7 +7201,7 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 	aprs_rf_abort(sm, now_ms);	// back on the channel first: PTT talks there
-	sstv_rf_abort(sm, now_ms);	// a picture going out gives way to PTT
+	aj_abort(sm, now_ms);	// a picture or a replay going out gives way to PTT
 	activity(sm, now_ms);
 	roam_cancel(sm, now_ms);	// PTT transmits on the site the user saw before a roaming search
 #if CONFIG_FM_TX_TONES
@@ -9501,7 +9608,7 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	uint8_t flags = req->type < RREQ_COUNT ? req_flags[req->type] : 0;
 	if ((flags & (RQ_ALERT | RQ_KEEP_APRS)) == 0) {
 		aprs_rf_abort(sm, now_ms);	// the user does something: an APRS transmission gives way
-		sstv_rf_abort(sm, now_ms);	// ... and an SSTV send
+		aj_abort(sm, now_ms);	// ... and an SSTV picture or a parrot replay
 	}
 	bool busy = sm->view.state == RS_TX || sm->hotspot;	// no retuning while transmitting or a hotspot
 #if CONFIG_AIR_RAW
@@ -10091,8 +10198,8 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_APRS
 	aprs_poll(sm, now_ms);	// before battery saving: beacons are due while the receiver sleeps too
 #endif
-#if CONFIG_SSTV
-	sstv_radio_poll(sm, now_ms);
+#if CONFIG_SSTV || CONFIG_PARROT
+	aj_radio_poll(sm, now_ms);
 #endif
 	// The reference trim changed (RREQ_RETUNE): one tune once it has held still, so stepping it drops a reception once,
 	// not at every step. It waits for an APRS job; while transmitting or a hotspot, for the end of it
@@ -10177,9 +10284,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		return;
 	}
 #endif
-#if CONFIG_SSTV
-	if (sm->sstv_phase >= SSTV_RF_KEYUP) {
-		sstv_rf_service(sm, now_ms);		// keyed for a picture: no squelch, scan or time-out here
+#if CONFIG_SSTV || CONFIG_PARROT
+	if (sm->aj_phase >= AJ_KEYUP) {
+		aj_rf_service(sm, now_ms);		// keyed for a send: no squelch, scan or time-out here
 		outputs(sm);
 		return;
 	}
@@ -10408,9 +10515,9 @@ static void t3_kv_retry(radio_sm_t *sm)
 void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 {
 	sm->led_now = now_ms;
-#if CONFIG_SSTV
-	if (sm->sstv_phase == SSTV_RF_SEND) {
-		sstv_tx_fill();		// between polls too: the ring holds five polls of audio
+#if CONFIG_SSTV || CONFIG_PARROT
+	if (sm->aj_phase == AJ_SEND) {
+		aj_job(sm)->fill();	// between polls too: the rings hold five polls of audio
 	}
 #endif
 	if (codeplug_kv_serial() != kv_seen) {

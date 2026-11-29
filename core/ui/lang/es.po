@@ -92,7 +92,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "sin definir"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_parrot.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "No"
@@ -973,6 +973,11 @@ msgid "Mute APRS audio"
 msgstr "Silenciar APRS"
 
 #: core/ui/ui_aprs.c
+msgctxt "APRS_LABEL_RELAY"
+msgid "Message relay"
+msgstr ""
+
+#: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA por USB"
@@ -986,6 +991,11 @@ msgstr "Sí"
 msgctxt "APRS_VALUE_AS_CHANNEL"
 msgid "As channel"
 msgstr "Como canal"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_VALUE_RELAY_KEPT"
+msgid " kept"
+msgstr ""
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_TOAST_SENDING_POSITION"
@@ -3628,6 +3638,11 @@ msgid "Fox hunt"
 msgstr ""
 
 #: core/ui/ui_menus.c
+msgctxt "TOOLS_ROW_PARROT"
+msgid "Parrot"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
 msgid "Dual watch"
 msgstr "Doble escucha"
@@ -4642,6 +4657,121 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "Codeplug anterior"
 
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_NOT_FM"
+msgid "Pick an FM channel"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_APRS"
+msgid "APRS uses this frequency"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_SSTV"
+msgid "SSTV has the audio"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_NO_MEMORY"
+msgid "Not now: DMR voice uses the memory"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_NO_AUDIO"
+msgid "No receive audio"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_NO_ROOM"
+msgid "No room for a recording"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_FLASH"
+msgid "Couldn't store the recording"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_TX"
+msgid "Couldn't send"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_MSG_BUSY"
+msgid "Channel busy: replay dropped"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_TITLE"
+msgid "Parrot"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_UNAVAILABLE"
+msgid "Parrot unavailable"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_STATE_PAUSED"
+msgid "Paused"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_STATE_LISTENING"
+msgid "Listening"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_STATE_RECORDING"
+msgid "Recording"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_STATE_WAITING"
+msgid "Waiting"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_STATE_REPLAYING"
+msgid "Replaying"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_LABEL_LAST"
+msgid "Last"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_LABEL_REPLAYS"
+msgid "Replays"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_HINT_ON"
+msgid "OK turn off  # replay last"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_HINT_OFF"
+msgid "OK turn on  Back"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_TOAST_ON"
+msgid "Parrot on: it will transmit"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_TOAST_OFF"
+msgid "Parrot off"
+msgstr ""
+
+#: core/ui/ui_parrot.c
+msgctxt "PARROT_TOAST_NO_REPLAY"
+msgid "Nothing to replay now"
+msgstr ""
+
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
 msgid "Latitude"
@@ -4876,6 +5006,11 @@ msgstr "Sin frecuencia TX"
 msgctxt "HOME_CHIP_BROADCAST_FM"
 msgid "Broadcast FM"
 msgstr "FM comercial"
+
+#: core/ui/ui_screens.c
+msgctxt "HOME_CHIP_PARROT"
+msgid "Parrot"
+msgstr ""
 
 #: core/ui/ui_screens.c
 msgctxt "HW_BODY_RESTART_TO_APPLY"

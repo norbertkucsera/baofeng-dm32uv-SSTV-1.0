@@ -76,6 +76,7 @@ typedef struct {
 	bool igate_tx;		// APRS-IS -> RF
 	uint8_t digi;		// aprs_digi_mode_t
 	bool mute;		// the speaker stays off on the APRS frequency in FM; decoding goes on, Monitor plays it
+	bool relay;		// message store and forward: others' unacknowledged messages kept and handed over (9.2)
 } aprs_cfg_t;	// where our position comes from and its ambiguity: the position service's settings (position.h)
 
 void aprs_cfg_default(aprs_cfg_t *c);
@@ -129,6 +130,8 @@ typedef struct {
 	uint32_t msg_serial;		// bumped on each new (non-dup) inbound message addressed to us
 	uint32_t last_msg_ms;		// hal_millis() when the newest such message arrived (0 = none yet)
 	char last_msg_from[AX25_CALL_LEN + 4];	// who sent it
+	uint8_t relay_kept;		// messages and acks the relay keeps for stations not reached
+	uint32_t relay_delivered;	// kept ones acknowledged since the start
 #endif
 } aprs_view_t;
 

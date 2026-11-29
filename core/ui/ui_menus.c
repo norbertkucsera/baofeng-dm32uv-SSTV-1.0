@@ -68,6 +68,9 @@ extern const ui_scr_def_t ui_sstv_screen, ui_sstv_rx_screen, ui_sstv_tx_screen, 
 #if CONFIG_FOX
 extern const ui_scr_def_t ui_fox_screen;	// ui_fox.c
 #endif
+#if CONFIG_PARROT
+extern const ui_scr_def_t ui_parrot_screen;	// ui_parrot.c
+#endif
 #if CONFIG_SATELLITE_TLE
 extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
 extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
@@ -6412,7 +6415,7 @@ void ui_crash_tick(uint32_t now_ms)
 
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
 // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_SSTV, T_FOX, T_COUNT };
+enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_SSTV, T_FOX, T_PARROT, T_COUNT };
 
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
@@ -6422,7 +6425,8 @@ static bool tool_shown(uint16_t i)
 		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
 #endif
 	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE) &&
-	       (i != T_SSTV || CONFIG_SSTV) && (i != T_FOX || CONFIG_FOX);
+	       (i != T_SSTV || CONFIG_SSTV) && (i != T_FOX || CONFIG_FOX) &&
+	       (i != T_PARROT || CONFIG_PARROT);
 }
 
 static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
@@ -6469,7 +6473,8 @@ static void tools_item(uint16_t row, ui_item_t *it)
 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
 					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
-					 TRX(WORD_SSTV, "SSTV"), TRN(TOOLS_ROW_FOX, "Fox hunt") };
+					 TRX(WORD_SSTV, "SSTV"), TRN(TOOLS_ROW_FOX, "Fox hunt"),
+					 TRN(TOOLS_ROW_PARROT, "Parrot") };
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
 		return;
@@ -6571,6 +6576,7 @@ static void tools_select(uint16_t row, bool hold)
 	case T_SATELLITE: ui_push(SCR_SATELLITE_PASSES, 0); break;
 	case T_SSTV: ui_push(SCR_SSTV, 0); break;
 	case T_FOX: ui_push(SCR_FOX, 0); break;
+	case T_PARROT: ui_push(SCR_PARROT, 0); break;
 	default: break;
 	}
 }
@@ -8314,6 +8320,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 #if CONFIG_FOX
 	[SCR_FOX] = &ui_fox_screen,
+#endif
+#if CONFIG_PARROT
+	[SCR_PARROT] = &ui_parrot_screen,
 #endif
 #if CONFIG_SATELLITE_TLE
 	[SCR_SATELLITE_PASSES] = &ui_satellite_passes_screen,

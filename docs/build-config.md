@@ -107,6 +107,7 @@ below are for an STM32F4 radio.
 | `CONFIG_SATELLITE_TLE` | y when `DEBUGLINK=y` (full and amateur; n in commercial or when `DEBUGLINK=n`; a board may default it off for flash limits) | satellite TLE inventory transfer and tracking support (`docs/spec/satellite.md`); radios with a dedicated data-flash range store up to 10 records, using 12 KB from update staging. The board must also have enough program flash for the feature |
 | `CONFIG_SSTV` | = APRS_RX | slow scan television: pictures received and sent on FM, Tools > SSTV (`core/sstv`, `docs/spec/sstv.md`); 1 MB of data flash for the pictures |
 | `CONFIG_FOX` | y | fox hunting: Tools > Fox hunt, a signal strength meter, its history and a tone that follows it (`core/fox`, `docs/spec/fox-hunt.md`) |
+| `CONFIG_PARROT` | = APRS_RX | the FM parrot: what is received recorded and sent back on the channel, Tools > Parrot (`core/parrot`, `docs/spec/parrot.md`); a recording area in the data flash |
 | `CONFIG_APRS_IGATE` | = APRS_RX and HOSTLINK (n where flash is short) | the iGate rules, RF to APRS-IS and messages back, with the host helper `tools/aprs_gate.py` holding the APRS-IS connection |
 | `CONFIG_DMR` | y | DMR voice: modem driver, call stack, AMBE FEC, vocoder hosting, PCM audio |
 | `CONFIG_DMR_PRIVACY` | = DMR | basic privacy (Motorola / Anytone BP) on the voice path, `core/dmr/dmrPrivacy.c` (`docs/spec/dmr-voice.md` 5) |

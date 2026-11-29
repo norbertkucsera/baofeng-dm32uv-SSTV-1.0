@@ -39,6 +39,9 @@ typedef struct {
 	// Pictures (SSTV, docs/spec/sstv.md 5.3): whole slots of RGB565 pictures, received and to send. 0 size: none kept
 	uint32_t picture_addr;
 	uint32_t picture_size;
+	// Recordings (the parrot, docs/spec/parrot.md 3): IMA ADPCM audio, written as it comes. 0 size: none kept
+	uint32_t recording_addr;
+	uint32_t recording_size;
 } hal_flash_map_t;
 
 // The end of the highest area of a map whose flash erases in units of erase_size (an area of size 0 is none): a chip
@@ -59,6 +62,7 @@ static inline uint32_t hal_flash_map_end(const hal_flash_map_t *m, uint32_t eras
 		m->staging_size != 0u ? m->staging_addr + m->staging_size : 0u,
 		m->satellite_size != 0u ? m->satellite_addr + m->satellite_size : 0u,
 		m->picture_size != 0u ? m->picture_addr + m->picture_size : 0u,
+		m->recording_size != 0u ? m->recording_addr + m->recording_size : 0u,
 	};
 	uint32_t end = 0;
 	for (unsigned i = 0; i < sizeof(ends) / sizeof(ends[0]); i++) {

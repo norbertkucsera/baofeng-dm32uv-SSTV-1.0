@@ -85,7 +85,8 @@ RFOUNDRY_JSON = "tools/rfoundry/rfoundry/registry.json"	# the flashing tools' vi
 # (docs/spec/cps-fast.md)
 FLASH_MAP_FIELDS = ("settings_addr", "settings_size", "journal_addr", "openfw_eeprom", "openfw_flash", "openfw_end",
                     "calibration_addr", "calibration_size", "native_addr", "native_size", "staging_addr", "staging_size",
-                    "satellite_addr", "satellite_size", "picture_addr", "picture_size")
+                    "satellite_addr", "satellite_size", "picture_addr", "picture_size", "recording_addr",
+                    "recording_size")
 OPENFW_FLASH_OFFSET = 0x20000
 APP_SLOT = "app+slot"		# [flash] sectors: one sector for the application, one for the codec slot (no geometry)
 NAND_DRIVER = "drivers/flash/spi_nand"	# in BOARD_DIRS: the board's data memory is SPI NAND (the stub's nand flag)
@@ -482,7 +483,7 @@ def flash_map(board_dir):
                 if k not in FLASH_MAP_FIELDS:
                     continue
                 av, bv = int(a, 0), int(b, 0)
-                found[k] = min(av, bv) if k == "staging_size" else max(av, bv) if k in ("satellite_size", "picture_size") else av or bv
+                found[k] = min(av, bv) if k == "staging_size" else max(av, bv) if k in ("satellite_size", "picture_size", "recording_size") else av or bv
             if where is not None and found != out:
                 d = board_dir if isinstance(board_dir, str) else board_dir[0]
                 raise RegistryError("%s: hal_flash_map_t in %s and %s differ" % (os.path.relpath(d, ROOT), where, f))
@@ -792,7 +793,8 @@ class Board:
                             ("native codeplug", m.get("native_addr", 0), m.get("native_size", 0)),
                             ("staging", m.get("staging_addr", 0), m.get("staging_size", 0)),
                             ("satellite data", m.get("satellite_addr", 0), m.get("satellite_size", 0)),
-                            ("pictures", m.get("picture_addr", 0), m.get("picture_size", 0))):
+                            ("pictures", m.get("picture_addr", 0), m.get("picture_size", 0)),
+                            ("recordings", m.get("recording_addr", 0), m.get("recording_size", 0))):
             if n > 0:
                 out.append((lo, lo + n, name))
         return out

@@ -97,13 +97,14 @@ Memory: about 6 KB of decoder state (one scan's sums, the channels of a line, on
 
 ### 5.3 Picture store
 
-`hal_flash_map_t.picture_addr` / `picture_size` (1 MB): a header sector (magic `SSTV`, the send mode, each slot's
-mode, rows and sequence, CRC-32), then six slots of 160 KB (320 x 256, RGB565, little endian).
+`hal_flash_map_t.picture_addr` / `picture_size` (804 KB; a board may give the parrot's recording area,
+[parrot.md](parrot.md), the rest of a megabyte): a header sector (magic `SSTV`, the send mode, six slot records, of which the sixth is no
+longer used, CRC-32), then five slots of 160 KB (320 x 256, RGB565, little endian).
 
 - Slots 1 and 2 are the receive screen's two layers. A new picture swaps them: the last one goes under, and the new
   one's rows are written over the older slot, each sector erased just before its first row. Row r of the screen is
   the new picture's when it has come, else the last one's.
-- Slots 3 to 6 are the saved pictures. Save copies the screen as it is (a mix of two pictures included) into the
+- Slots 3 to 5 are the saved pictures. Save copies the screen as it is (a mix of two pictures included) into the
   first free one, else the oldest, a few rows a poll. Delete frees one; a picture being saved or sent can't be
   deleted.
 - Clear drops the screen's layers. What wasn't saved is lost.

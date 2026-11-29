@@ -54,6 +54,7 @@ typedef enum {
 	SCR_SSTV_SETTINGS,		// SSTV settings: the send mode
 	SCR_SSTV_MODE,			// SSTV send mode picker
 	SCR_FOX,			// Tools > Fox hunt: the signal strength, its history, the tone (CONFIG_FOX)
+	SCR_PARROT,			// Tools > Parrot: on or off, what it is doing, the last recording (CONFIG_PARROT)
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif

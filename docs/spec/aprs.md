@@ -382,6 +382,27 @@ in the radio's own APRS-IS client (`CONFIG_NET_APRSIS`, `tcp-services.md` 7), wh
   our call inserted before the WIDE entry, marked used (traced), the hop count decremented; duplicates suppressed
   for 30 s.
 
+### 9.2 Message relay (store and forward)
+
+A station on the APRS frequency set as a message relay (`aprs_cfg_t.relay`, settings `SETTINGS_APRS2_RELAY`; the APRS
+page's Message relay row, RX builds) carries messages between stations out of each other's reach, in plain APRS:
+any station that takes third-party messages gets them, RadioFoundry or not. The rules are in `aprs_relay.c`, plain
+arithmetic on a table of `APRS_RELAY_SLOTS` (8), in RAM: a restart forgets them.
+
+| Step | Rule |
+|---|---|
+| Watch | A plain message heard on RF with a message number, from another station to another station: watched for its ack. Left alone: no number, bulletins and announcements (`BLN`, `NWS`, `SKY`, `CWA`, `BOM`), messages to or from us, third-party packets (what another relay or an iGate hands over), the sender's retries |
+| Let go | Its ack (or reject) heard within `APRS_RELAY_WATCH_MS` (3 min): it went through, nothing is kept |
+| Keep | No ack by then: kept, and the sender told in a plain message without a number: `<ADDRESSEE> not reached, kept by <OUR CALL>` |
+| Hand over | Any packet heard from the addressee (or the addressee heard in the last 10 minutes when it is kept): after `APRS_RELAY_SETTLE_MS` (3 s) the message goes out as a third-party packet, `}SRC>APRDF?,OURCALL*::ADDRESSEE:text{N`, three times 30 s apart; then it waits for the next time the addressee is heard |
+| Ack back | The addressee's ack (or reject) of a kept message: the message is done (`delivered`), and the ack is kept for the sender the same way, handed over (`}ADDRESSEE>APRDF?,OURCALL*::SENDER:ackN`) twice when the sender is heard, then dropped |
+| Expire | Anything kept a day (`APRS_RELAY_KEEP_MS`) is dropped. A full table drops the oldest |
+
+Relay packets use the configured path and queue as our other packets (CSMA, the RF block reasons of section 3). The
+APRS page shows the row's value with the count kept ("On, 2 kept"); the debug link's APRS section shows `aprs.relay
+aprs.relay_kept aprs.relay_delivered`. Tested by `aprsRelayTest` (the table's rules) and `aprsRadioTest` (a message
+kept, the notice, the hand-over and the ack carried back on the air).
+
 ## 10. UI
 
 Tools > APRS (`ui_aprs.c`): the body shows the callsign and frequency, why nothing can be sent (no callsign, no
