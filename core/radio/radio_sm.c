@@ -92,6 +92,9 @@ static void cw_cancel(radio_sm_t *sm);
 #include "sstv/sstv_svc.h"
 #endif
 #endif
+#if CONFIG_FOX
+#include "fox/fox.h"
+#endif
 #if CONFIG_POSITION
 #include "position/position.h"		// our position for DMR GPS Info and LRRP (docs/spec/position.md)
 #endif
@@ -10136,6 +10139,19 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #endif
 	sm->view.rssi_dbm = rssi_held(sm, st.rssi_dbm);
 	sm->view.noise = st.noise;
+#if CONFIG_FOX
+	{
+		// The fox hunt (docs/spec/fox-hunt.md): this poll's raw reading, and its tick on the speaker when one is due
+		uint16_t hz, ms;
+		bool rx = sm->view.state == RS_IDLE || sm->view.state == RS_RX;
+		if (fox_poll(st.rssi_dbm, rx, now_ms, &hz, &ms)) {
+#if CONFIG_SIG_TONES
+			beep_seg_t seg = { hz, ms };
+			beep_play_custom(&seg, 1, beep_level_now(sm), beep_shared_now());
+#endif
+		}
+	}
+#endif
 #if CONFIG_DMR
 	// The modem may not report a level per burst: then the call's level is the held one while a call is heard. A
 	// finished call keeps its last value (dmr_publish leaves it alone once the stack's own is 0 and the state is idle).

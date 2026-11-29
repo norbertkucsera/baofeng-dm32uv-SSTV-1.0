@@ -150,7 +150,7 @@ static void update_focus_target(void)
 		ui_svc_focus_target(0, false);
 }
 
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_SSTV
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_SSTV || CONFIG_FOX
 // Screens from the top down to stack level `from` leave the stack: each runs its leave hook (the backlight tests give
 // the light back)
 static void left(uint8_t from)
@@ -2774,6 +2774,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	bool fast = v->state == RS_TX || stack[sp].scr == SCR_DIAG || (ui_st.banner.kind != UI_BANNER_NONE && !ui_st.banner.hold);
 #if CONFIG_SSTV
 	fast = fast || stack[sp].scr == SCR_SSTV_RX || stack[sp].scr == SCR_SSTV_TX;	// the progress line while a picture comes in or goes out
+#endif
+#if CONFIG_FOX
+	fast = fast || stack[sp].scr == SCR_FOX;	// the meter and its history move every point
 #endif
 #if CONFIG_SUPPORT_INFO
 	fast = fast || (stack[sp].scr == SCR_ABOUT && ui_about_busy());	// each redraw hashes a step of the image

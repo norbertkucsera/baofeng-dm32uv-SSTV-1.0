@@ -59,6 +59,12 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_FOX && !CONFIG_SSTV
+	{ "Fox hunt shows as tool 11", "ok 6", "up", "screen=tools shows=11_Fox_hunt", 2, false },
+	{ "Fox hunt opens from Tools", "ok 6", "up ok", "screen=fox shows=Fox_hunt", 3, false },
+	{ "Fox hunt tone toggles on OK", "ok 6 up ok", "ok", "screen=fox toast=Tone_on", 2, false },	// the stand-in reports the tone off
+	{ "Fox hunt clears on the menu key", "ok 6 up ok", "ctx", "screen=fox toast=Peak_and_history_cleared", 2, false },
+#endif
 #if CONFIG_SSTV
 	{ "SSTV shows as tool 10", "ok 6", "up", "screen=tools shows=10_SSTV", 2, false },
 	{ "SSTV menu opens from Tools", "ok 6", "up ok", "screen=sstv shows=Receive shows=Send shows=Settings", 4, false },

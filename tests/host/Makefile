@@ -258,6 +258,11 @@ SSTVLIB := $(CORE)/sstv/sstv_modes.c $(CORE)/sstv/sstv_enc.c $(CORE)/sstv/sstv_d
 sstvTest: sstvTest.c $(SSTVLIB) $(wildcard $(CORE)/sstv/*.h)
 	$(CC) $(CFLAGS) -O1 -o $@ sstvTest.c $(SSTVLIB) -lm
 
+# Fox hunting: the level, history, scale and tone, and the service's switches (docs/spec/fox-hunt.md 6)
+TESTS   += foxTest
+foxTest: foxTest.c $(CORE)/fox/fox.c $(CORE)/fox/fox_calc.c $(CORE)/fox/fox.h
+	$(CC) $(CFLAGS) -o $@ foxTest.c $(CORE)/fox/fox.c $(CORE)/fox/fox_calc.c
+
 # The SSTV service on simulated flash and a fake receive path (docs/spec/sstv.md 8)
 TESTS   += sstvSvcTest
 sstvSvcTest: sstvSvcTest.c $(SSTVLIB) $(CORE)/sstv/sstv_svc.c $(CORE)/storage/storage.c sim/sim_flash.c \
@@ -306,6 +311,7 @@ run: $(TESTS)
 	./aprsTest
 	./sstvTest
 	./sstvSvcTest
+	./foxTest
 	$(PYTHON) satelliteTleTest.py
 ifneq ($(TSHARK),)
 	@# Independent check of the frames the gateway sent: no malformed packets or bad checksums
@@ -761,7 +767,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
 # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
 # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
 # (ui_svc_stub.c) give way to the simulator's.
-UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_sstv.c $(CORE)/ui/ui_dual.c $(CORE)/radio/tones.c \
+UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_sstv.c $(CORE)/ui/ui_fox.c $(CORE)/ui/ui_dual.c $(CORE)/radio/tones.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c $(CORE)/support/sha256.c $(CORE)/support/image_hash.c \
            $(CORE)/support/support_info.c sim/ui_sim.c sim/ui_png.c
@@ -790,6 +796,11 @@ uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+
+# The fox hunt page (docs/spec/fox-hunt.md 4) with the service's weak stand-ins and the arithmetic
+TESTS   += uiFlowTestFox
+uiFlowTestFox: uiFlowTest.c $(UIDEPS) $(CORE)/fox/fox_calc.c
+	$(CC) $(UIFLAGS) -DCONFIG_FOX=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/fox/fox_calc.c -lz
 
 # The SSTV pages (docs/spec/sstv.md 5.4) with the service's weak stand-ins: no SSTV behind them
 TESTS   += uiFlowTestSstv
@@ -836,7 +847,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestSstv uiSim beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestSstv uiFlowTestFox uiSim beepReel
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -847,6 +858,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./uiFlowTestNoColor
 	./uiFlowTestSatellite
 	./uiFlowTestSstv
+	./uiFlowTestFox
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
 .PHONY: run-ui ui-gallery ui-sheets

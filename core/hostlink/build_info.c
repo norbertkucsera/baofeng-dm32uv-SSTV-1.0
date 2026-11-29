@@ -62,6 +62,12 @@ static const char features[] =
 #if CONFIG_SATELLITE_TLE
 	"SATELLITE_TLE,"
 #endif
+#if CONFIG_SSTV
+	"SSTV,"
+#endif
+#if CONFIG_FOX
+	"FOX,"
+#endif
 #if CONFIG_APRS
 	"APRS,"
 #endif

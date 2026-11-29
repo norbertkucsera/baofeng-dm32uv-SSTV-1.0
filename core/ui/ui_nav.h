@@ -53,6 +53,7 @@ typedef enum {
 	SCR_SSTV_PICTURES,		// the saved pictures, to pick the one Send shows
 	SCR_SSTV_SETTINGS,		// SSTV settings: the send mode
 	SCR_SSTV_MODE,			// SSTV send mode picker
+	SCR_FOX,			// Tools > Fox hunt: the signal strength, its history, the tone (CONFIG_FOX)
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif
@@ -128,7 +129,7 @@ typedef struct {
 	bool (*key)(const input_event_t *ev);		// screen keys before the list's own (true: used)
 	void (*draw)(void);				// own drawing instead of the list
 	void (*enter)(void);				// on push
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_SSTV
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_SSTV || CONFIG_FOX
 	void (*leave)(void);				// on leaving the stack (BACK, Home, replaced)
 #endif
 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)

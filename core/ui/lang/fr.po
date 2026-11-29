@@ -1417,6 +1417,51 @@ msgctxt "FIND_HINT"
 msgid "PTT talk  OK open  # more"
 msgstr "PTT Parler OK #+"
 
+#: core/ui/ui_fox.c
+msgctxt "FOX_TITLE"
+msgid "Fox hunt"
+msgstr ""
+
+#: core/ui/ui_fox.c
+msgctxt "FOX_WAITING"
+msgid "Listening..."
+msgstr ""
+
+#: core/ui/ui_fox.c
+msgctxt "FOX_UNAVAILABLE"
+msgid "Fox hunt unavailable"
+msgstr ""
+
+#: core/ui/ui_fox.c
+msgctxt "FOX_HINT"
+msgid "OK tone  # clear  Back"
+msgstr ""
+
+#: core/ui/ui_fox.c
+msgctxt "FOX_PEAK"
+msgid "Peak"
+msgstr ""
+
+#: core/ui/ui_fox.c
+msgctxt "FOX_HINT_MUTED"
+msgid "OK tone (off)  # clear"
+msgstr ""
+
+#: core/ui/ui_fox.c
+msgctxt "FOX_TOAST_TONE_ON"
+msgid "Tone on"
+msgstr ""
+
+#: core/ui/ui_fox.c
+msgctxt "FOX_TOAST_TONE_OFF"
+msgid "Tone off"
+msgstr ""
+
+#: core/ui/ui_fox.c
+msgctxt "FOX_TOAST_CLEARED"
+msgid "Peak and history cleared"
+msgstr ""
+
 #: core/ui/ui_gps.c
 msgctxt "GPS_TITLE_STATUS"
 msgid "Status"
@@ -3576,6 +3621,11 @@ msgstr "Diagnostics"
 msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "Zones/Canaux reçus"
+
+#: core/ui/ui_menus.c
+msgctxt "TOOLS_ROW_FOX"
+msgid "Fox hunt"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"

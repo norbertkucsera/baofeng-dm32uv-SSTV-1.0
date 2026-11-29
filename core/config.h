@@ -150,6 +150,10 @@
 #ifndef CONFIG_SSTV
 #define CONFIG_SSTV			0
 #endif
+// Fox hunting (core/fox, docs/spec/fox-hunt.md): a signal strength meter and history with a tone that follows it
+#ifndef CONFIG_FOX
+#define CONFIG_FOX			0
+#endif
 #ifndef CONFIG_TASK_STACKS
 #define CONFIG_TASK_STACKS		CONFIG_DEBUGLINK
 #endif

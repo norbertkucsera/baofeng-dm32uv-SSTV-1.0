@@ -17,6 +17,7 @@ Past bugs, by subsystem: [gotchas.md](gotchas.md). Contributors read [docs/dev](
 | [airband-and-broadcast.md](airband-and-broadcast.md) | Air band AM receive and broadcast FM receive, chosen by the frequency |
 | [aprs.md](aprs.md) | APRS on FM and over DMR |
 | [position.md](position.md) | The radio's position: sources, settings, who reads it |
+| [fox-hunt.md](fox-hunt.md) | Fox hunting: signal strength meter, history and tone |
 | [satellite.md](satellite.md) | PC-managed orbital data, satellite passes and Doppler frequency compensation |
 | [ui.md](ui.md) | The user interface as built: screens, keys, the drawing layer ([docs/ux](../ux/) has the design) |
 
@@ -31,6 +32,7 @@ Past bugs, by subsystem: [gotchas.md](gotchas.md). Contributors read [docs/dev](
 | [dmr-roaming.md](dmr-roaming.md) | DMR repeater roaming |
 | [dmr-trunking.md](dmr-trunking.md) | DMR Tier III trunking, mobile station |
 | [sfr.md](sfr.md) | Single frequency repeater |
+| [sstv.md](sstv.md) | Slow scan television: pictures received and sent on FM |
 | [split-duplex.md](split-duplex.md) | Two radios as one duplex MMDVM modem |
 
 ## DMR modem chips

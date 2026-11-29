@@ -254,6 +254,14 @@ bool ui_svc_sstv_row(uint16_t *row, uint16_t *rgb565);	// the next received row 
 bool ui_svc_sstv_screen_row(uint16_t row, uint16_t *rgb565);	// the screen's row (a flash read); false: black
 bool ui_svc_sstv_slot_row(uint8_t slot, uint16_t row, uint16_t *rgb565);	// a saved picture's row (a flash read)
 #endif
+#if CONFIG_FOX
+#include "fox/fox.h"
+// Fox hunting (core/fox/fox_ui.c, docs/spec/fox-hunt.md): the screen's calls
+void ui_svc_fox_enable(bool on);
+void ui_svc_fox_tone(bool on);
+void ui_svc_fox_clear(void);			// the peak and the history start again
+bool ui_svc_fox_get(fox_view_t *v);		// false: no fox hunt here
+#endif
 #if CONFIG_SATELLITE_TLE
 uint8_t ui_svc_satellite_count(void);
 bool ui_svc_satellite_get(uint8_t index, satellite_record_t *record);
