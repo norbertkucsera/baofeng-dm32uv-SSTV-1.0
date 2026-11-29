@@ -131,6 +131,9 @@ endif
 ifeq ($(CONFIG_SATELLITE_TLE),y)
 CORE_DIRS += core/satellite
 endif
+ifeq ($(CONFIG_SSTV),y)
+CORE_DIRS += core/sstv
+endif
 ifeq ($(CONFIG_SNMP),y)
 CORE_DIRS += core/snmp
 endif

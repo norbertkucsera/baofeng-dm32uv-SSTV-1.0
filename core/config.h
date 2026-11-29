@@ -145,6 +145,11 @@
 #ifndef CONFIG_SATELLITE_TLE
 #define CONFIG_SATELLITE_TLE		0
 #endif
+// Slow scan television (core/sstv, docs/spec/sstv.md): receive and send pictures on FM through the board's APRS audio
+// paths
+#ifndef CONFIG_SSTV
+#define CONFIG_SSTV			0
+#endif
 #ifndef CONFIG_TASK_STACKS
 #define CONFIG_TASK_STACKS		CONFIG_DEBUGLINK
 #endif
@@ -493,6 +498,9 @@
 #endif
 #if CONFIG_DEBUGLINK && !CONFIG_HOSTLINK
 #error "CONFIG_DEBUGLINK needs CONFIG_HOSTLINK"
+#endif
+#if CONFIG_SSTV && !CONFIG_APRS_RX
+#error "CONFIG_SSTV needs CONFIG_APRS_RX"
 #endif
 #if CONFIG_SATELLITE_TLE && !CONFIG_DEBUGLINK
 #error "CONFIG_SATELLITE_TLE needs CONFIG_DEBUGLINK"

@@ -144,6 +144,13 @@ static void flush(const void *fb, const uint16_t *palette, uint16_t y0, uint16_t
 #endif
 }
 
+static void blit(uint16_t x, uint16_t y, uint16_t w, const uint16_t *rgb565)
+{
+	if (ready && rgb565 != NULL) {
+		st7789_write_pixels(&panel, x, y, w, rgb565);
+	}
+}
+
 #if GFX_FB_SAFE_AREA
 // The four insets in the background color: the strips above and below the safe area across the whole width, then the
 // two beside it (st7789_fill skips an empty one)
@@ -172,5 +179,6 @@ const hal_display_t dm32_display = {
 #endif
 	.init = init,
 	.flush_indexed = flush,
+	.blit = blit,
 	.set_backlight = set_backlight,
 };

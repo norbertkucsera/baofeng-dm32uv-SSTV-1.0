@@ -88,6 +88,9 @@ static void cw_cancel(radio_sm_t *sm);
 #include "radio/radio_bands.h"	// the listen bands, never DMR
 #if CONFIG_APRS_AFSK
 #include "aprs/afsk.h"			// AFSK_BAUD, the tones
+#if CONFIG_SSTV
+#include "sstv/sstv_svc.h"
+#endif
 #endif
 #if CONFIG_POSITION
 #include "position/position.h"		// our position for DMR GPS Info and LRRP (docs/spec/position.md)
@@ -968,6 +971,11 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 	// the next tune: the channel was left with no engine, and PTT refused ("NO TX") until a retune or power cycle
 	if (aprs_rx_listening() && !(sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz == aprs_rx_freq())) {
 		aprs_rx_release();
+	}
+#endif
+#if CONFIG_SSTV
+	if (sm->view.ch.mode != RADIO_MODE_FM) {
+		sstv_release();		// off FM: its memory is the DMR vocoder's again, its audio path the board's
 	}
 #endif
 	if (radio_listen_band(sm->view.ch.rx_hz)) {
@@ -6113,6 +6121,155 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 static inline void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
 #endif
 
+#if CONFIG_SSTV
+// --- SSTV sends (core/sstv, docs/spec/sstv.md 5.2) ---
+// A picture the SSTV screen queued goes out on the user's FM channel, with its tone and power, once the radio is idle
+// there: keyed like a PTT transmission (the radio's own, tx_auto), then the encoder's PCM into the modulator through the
+// board's audio tap. Any user request or PTT cuts it short, as for APRS.
+
+enum { SSTV_RF_OFF, SSTV_RF_WAIT, SSTV_RF_KEYUP, SSTV_RF_SEND, SSTV_RF_DRAIN };
+
+#define SSTV_WAIT_MAX_MS	10000u	// the channel busy this long: give up
+#define SSTV_KEYUP_MS		150u	// carrier up before the VIS header
+#define SSTV_DRAIN_MS		60u	// the FIFO plays out after the last sample
+#define SSTV_SLACK_MS		10000u	// past the mode's length: something is stuck
+
+static bool sstv_can_key(const radio_sm_t *sm)
+{
+	const hal_audio_tap_t *tap = board.audio_tap;
+	return sm->view.ch.mode == RADIO_MODE_FM && sm->view.state == RS_IDLE && !sm->ptt && !sm->hotspot &&
+	       !sm->view.monitor && !sm->power_off_req && !sm->set.tx_inhibit && sm->batt.level != BATT_CRITICAL &&
+	       sm->aprs_phase == APRS_RF_OFF && tap != NULL && tap->fm_tx_inject != NULL &&
+	       (tap->caps & AUDIO_TAP_FM_TX) != 0
+#if CONFIG_SCAN
+	       && !scan_on(&sm->scan)
+#endif
+	       ;
+}
+
+static void sstv_rf_end(radio_sm_t *sm, sstv_err_t err, uint32_t now_ms)
+{
+	uint8_t phase = sm->sstv_phase;
+	if (phase == SSTV_RF_OFF) {
+		return;
+	}
+	sm->sstv_phase = SSTV_RF_OFF;
+	if (phase >= SSTV_RF_SEND) {
+		board.audio_tap->fm_tx_inject(NULL, AUDIO_TAP_FLAT);
+	}
+	sstv_tx_end(err);
+	if (phase >= SSTV_RF_KEYUP) {
+		board.radio->tx_off();
+		sm->tx_end_ms = now_ms;
+		sm->view.state = RS_IDLE;
+		sm->view.tx_auto = false;
+		tune(sm, now_ms);
+	}
+	outputs(sm);
+	changed(sm);
+}
+
+static void sstv_rf_abort(radio_sm_t *sm, uint32_t now_ms)
+{
+	sstv_rf_end(sm, SSTV_ERR_NONE, now_ms);
+}
+
+// Every poll: the receive service, and a queued send started or moved on
+static void sstv_radio_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	sstv_radio_t r;
+	r.fm = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && sm->aprs_phase == APRS_RF_OFF &&
+	       (sm->view.state == RS_IDLE || sm->view.state == RS_RX);
+	r.aprs_rx = aprs_rx_listening();
+	r.tx = sm->view.state == RS_TX || sm->view.state == RS_TX_DENIED || sm->sstv_phase != SSTV_RF_OFF;
+	sstv_poll(&r, now_ms);
+
+	switch (sm->sstv_phase) {
+	case SSTV_RF_OFF:
+		if (sstv_tx_pending()) {
+			sm->sstv_phase = SSTV_RF_WAIT;
+			sm->sstv_ms = now_ms;
+		}
+		break;
+	case SSTV_RF_WAIT:
+		if (!sstv_tx_pending()) {
+			sm->sstv_phase = SSTV_RF_OFF;		// cancelled
+		} else if (sstv_can_key(sm)) {
+			if (!sstv_tx_check(sm->view.tot_s)) {
+				sm->sstv_phase = SSTV_RF_OFF;
+				break;
+			}
+			sstv_release();				// the receive path off before the transmitter keys
+			sm->sstv_phase = SSTV_RF_KEYUP;
+			sm->sstv_ms = now_ms;
+			sm->view.state = RS_TX;
+			sm->view.tx_auto = true;
+			sm->view.last_tx_ms = now_ms != 0 ? now_ms : 1;
+			sm->view.tx_deny = TXDENY_NONE;
+			outputs(sm);
+			changed(sm);
+			const channel_t *ch = &sm->view.ch;
+			if (!key_tx(sm, ch->tx_hz, (radio_bw_t)ch->bw, sm->view.power, &ch->tx_tone)) {
+				sstv_rf_end(sm, SSTV_ERR_TX, now_ms);
+			}
+		} else if (now_ms - sm->sstv_ms > SSTV_WAIT_MAX_MS) {
+			sm->sstv_phase = SSTV_RF_OFF;
+			sstv_tx_end(SSTV_ERR_BUSY);
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+// Every poll while keyed for SSTV (instead of the squelch, scan and time-out)
+static void sstv_rf_service(radio_sm_t *sm, uint32_t now_ms)
+{
+	const hal_audio_tap_t *tap = board.audio_tap;
+	switch (sm->sstv_phase) {
+	case SSTV_RF_KEYUP: {
+		if (now_ms - sm->sstv_ms < SSTV_KEYUP_MS) {
+			return;
+		}
+		int16_t amp = tap->fm_tx_nominal_peak != 0 ? tap->fm_tx_nominal_peak : 450;
+		if (!sstv_tx_begin(amp)) {
+			sstv_rf_end(sm, SSTV_ERR_NO_MEMORY, now_ms);
+			return;
+		}
+		if (!tap->fm_tx_inject(sstv_tx_pull, AUDIO_TAP_FLAT)) {
+			sstv_rf_end(sm, SSTV_ERR_TX, now_ms);
+			return;
+		}
+		sm->sstv_phase = SSTV_RF_SEND;
+		sm->sstv_ms = now_ms;
+		break;
+	}
+	case SSTV_RF_SEND: {
+		sstv_tx_fill();
+		sstv_status_t st;
+		sstv_get_status(&st);
+		uint32_t limit = sstv_duration_ms(sstv_mode((sstv_mode_id_t)st.tx_mode)) + SSTV_SLACK_MS;
+		if (sstv_tx_done()) {
+			sm->sstv_phase = SSTV_RF_DRAIN;
+			sm->sstv_ms = now_ms;
+		} else if (now_ms - sm->sstv_ms > limit) {
+			sstv_rf_end(sm, SSTV_ERR_TX, now_ms);
+		}
+		break;
+	}
+	case SSTV_RF_DRAIN:
+		if (now_ms - sm->sstv_ms >= SSTV_DRAIN_MS) {
+			sstv_rf_end(sm, SSTV_ERR_NONE, now_ms);
+		}
+		break;
+	default:
+		break;
+	}
+}
+#else
+static inline void sstv_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
+#endif
+
 #if CONFIG_APRS
 // Every poll, before anything else: the engine, the "after PTT" trigger, a transmission to start
 static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
@@ -6131,6 +6288,10 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 	r.can_rf = aprs_can_start(sm);
 	r.fm_rx = sm->aprs_phase == APRS_RF_OFF && sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot &&
 		  sm->view.state != RS_TX;
+#if CONFIG_SSTV
+	r.fm_rx = r.fm_rx && !sstv_rx_active() && sm->sstv_phase == 0;	// SSTV has the receive path, or the transmitter
+	r.can_rf = r.can_rf && sm->sstv_phase == 0;
+#endif
 	r.rx_hz = sm->view.ch.rx_hz;
 #endif
 #if CONFIG_DMR
@@ -6930,6 +7091,7 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 	aprs_rf_abort(sm, now_ms);	// back on the channel first: PTT talks there
+	sstv_rf_abort(sm, now_ms);	// a picture going out gives way to PTT
 	activity(sm, now_ms);
 	roam_cancel(sm, now_ms);	// PTT transmits on the site the user saw before a roaming search
 #if CONFIG_FM_TX_TONES
@@ -9336,6 +9498,7 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	uint8_t flags = req->type < RREQ_COUNT ? req_flags[req->type] : 0;
 	if ((flags & (RQ_ALERT | RQ_KEEP_APRS)) == 0) {
 		aprs_rf_abort(sm, now_ms);	// the user does something: an APRS transmission gives way
+		sstv_rf_abort(sm, now_ms);	// ... and an SSTV send
 	}
 	bool busy = sm->view.state == RS_TX || sm->hotspot;	// no retuning while transmitting or a hotspot
 #if CONFIG_AIR_RAW
@@ -9925,6 +10088,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_APRS
 	aprs_poll(sm, now_ms);	// before battery saving: beacons are due while the receiver sleeps too
 #endif
+#if CONFIG_SSTV
+	sstv_radio_poll(sm, now_ms);
+#endif
 	// The reference trim changed (RREQ_RETUNE): one tune once it has held still, so stepping it drops a reception once,
 	// not at every step. It waits for an APRS job; while transmitting or a hotspot, for the end of it
 	if (sm->retune_due && (int32_t)(now_ms - sm->retune_due_ms) >= 0) {
@@ -9991,6 +10157,13 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_APRS_AFSK
 	if (sm->aprs_phase != APRS_RF_OFF) {
 		aprs_rf_service(sm, &st, now_ms);	// on the APRS frequency: no squelch, scan or time-out here
+		outputs(sm);
+		return;
+	}
+#endif
+#if CONFIG_SSTV
+	if (sm->sstv_phase >= SSTV_RF_KEYUP) {
+		sstv_rf_service(sm, now_ms);		// keyed for a picture: no squelch, scan or time-out here
 		outputs(sm);
 		return;
 	}
@@ -10219,6 +10392,11 @@ static void t3_kv_retry(radio_sm_t *sm)
 void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 {
 	sm->led_now = now_ms;
+#if CONFIG_SSTV
+	if (sm->sstv_phase == SSTV_RF_SEND) {
+		sstv_tx_fill();		// between polls too: the ring holds five polls of audio
+	}
+#endif
 	if (codeplug_kv_serial() != kv_seen) {
 #if CONFIG_DMR_AES
 		if (sm->dmr_running && sm->view.ch.kind == CODEPLUG_KIND_DMR_AES)

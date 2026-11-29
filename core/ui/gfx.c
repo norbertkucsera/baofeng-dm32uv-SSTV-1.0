@@ -22,6 +22,7 @@ static int clip_x0, clip_y0, clip_x1, clip_y1;	// panel coordinates, x1, y1 excl
 static int ox, oy, vw, vh;
 static uint32_t row_hash[GFX_MAX_ROWS];
 static bool all_dirty;
+static int hole_y0, hole_y1;	// frame buffer rows a picture drawn past the buffer owns (gfx_hole): never sent
 static volatile uint32_t frames_begun, frames_done;
 #if CONFIG_NET_WEBCTL
 static uint8_t row_new[(GFX_MAX_ROWS + 7u) / 8u];	// bit y: row y changed since the reader took it
@@ -1000,6 +1001,8 @@ void gfx_flush(void)
 		uint32_t h = hash_row(y);
 		bool changed = all_dirty || h != row_hash[y];
 		row_hash[y] = h;
+		if (y >= hole_y0 && y < hole_y1)
+			changed = false;	// the picture's rows: the buffer's would paint over it
 #if CONFIG_NET_WEBCTL
 		if (changed)
 			row_new[(y + fy) >> 3] |= (uint8_t)(1u << ((y + fy) & 7));
@@ -1049,6 +1052,31 @@ void gfx_rows_mark_all(void)
 	memset(row_new, 0xFF, sizeof row_new);
 }
 #endif
+
+void gfx_hole(int y0, int y1)
+{
+	if (y0 >= y1) {
+		if (hole_y0 < hole_y1)
+			all_dirty = true;	// the buffer's rows again over what the picture left
+		hole_y0 = hole_y1 = 0;
+		return;
+	}
+	hole_y0 = y0 < 0 ? 0 : y0;
+	hole_y1 = y1 > height ? height : y1;
+}
+
+bool gfx_blit_row(int x, int y, int w, const uint16_t *rgb565)
+{
+	if (display == NULL || display->blit == NULL || x < 0 || y < 0 || y >= height || w <= 0)
+		return false;
+	int px = x, py = y;
+	if (fb_safe) {
+		px += display->inset_left;
+		py += display->inset_top;
+	}
+	display->blit((uint16_t)px, (uint16_t)py, (uint16_t)w, rgb565);
+	return true;
+}
 
 void gfx_invalidate(void)
 {

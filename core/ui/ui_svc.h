@@ -239,6 +239,17 @@ bool ui_svc_position(ui_position_t *out);	// false: no GPS on this radio (or off
 #if CONFIG_GPS && CONFIG_POSITION && CONFIG_SATELLITE_TLE
 bool ui_svc_position_save_gps(void);	// save the current fresh board fix as the fixed-position fallback
 #endif
+#if CONFIG_SSTV
+#include "sstv/sstv_svc.h"
+// SSTV (core/sstv/sstv_ui.c, docs/spec/sstv.md 5): the screen's calls; none of them waits for the flash or the radio
+void ui_svc_sstv_listen(bool on);
+bool ui_svc_sstv_send(uint8_t slot);		// false: refused (status err says why)
+void ui_svc_sstv_cancel(void);
+void ui_svc_sstv_set_mode(uint8_t mode);
+bool ui_svc_sstv_status(sstv_status_t *s);	// false: no SSTV here
+bool ui_svc_sstv_row(uint16_t *row, uint16_t *rgb565);	// the next received row to draw
+bool ui_svc_sstv_slot_row(uint8_t slot, uint16_t row, uint16_t *rgb565);	// a stored picture's row (a flash read)
+#endif
 #if CONFIG_SATELLITE_TLE
 uint8_t ui_svc_satellite_count(void);
 bool ui_svc_satellite_get(uint8_t index, satellite_record_t *record);

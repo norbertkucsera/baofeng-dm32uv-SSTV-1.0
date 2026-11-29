@@ -235,3 +235,23 @@ bool ui_svc_ram_set(uint8_t id, int32_t value)
 
 WEAK int32_t ui_svc_setting_get(uint8_t id) { return ui_svc_ram_get(id); }
 WEAK bool ui_svc_setting_set(uint8_t id, int32_t value) { return ui_svc_ram_set(id, value); }
+
+#if CONFIG_SSTV
+WEAK void ui_svc_sstv_listen(bool on) { (void)on; }
+WEAK bool ui_svc_sstv_send(uint8_t slot) { (void)slot; return false; }
+WEAK void ui_svc_sstv_cancel(void) { }
+WEAK void ui_svc_sstv_set_mode(uint8_t mode) { (void)mode; }
+WEAK bool ui_svc_sstv_status(sstv_status_t *s)
+{
+	memset(s, 0, sizeof(*s));
+	return false;
+}
+WEAK bool ui_svc_sstv_row(uint16_t *row, uint16_t *rgb565) { (void)row; (void)rgb565; return false; }
+WEAK bool ui_svc_sstv_slot_row(uint8_t slot, uint16_t row, uint16_t *rgb565)
+{
+	(void)slot;
+	(void)row;
+	(void)rgb565;
+	return false;
+}
+#endif

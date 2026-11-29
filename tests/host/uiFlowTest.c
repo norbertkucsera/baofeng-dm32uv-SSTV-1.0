@@ -59,6 +59,13 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_SSTV
+	{ "SSTV page opens from Tools", "ok 6", "up ok", "screen=sstv shows=SSTV_unavailable", 4, false },
+	{ "SSTV actions on the menu key", "ok 6 up ok", "ctx", "screen=sstv-menu shows=Send_mode shows=Empty", 2, false },
+	{ "SSTV send mode picker lists the modes", "ok 6 up ok ctx", "ok", "screen=sstv-mode shows=Robot_36 shows=In_use", 2, false },
+	{ "SSTV mode picked goes back to the actions", "ok 6 up ok ctx ok", "down ok", "screen=sstv-menu", 2, false },
+	{ "SSTV empty picture can't be sent", "ok 6 up ok", "ok", "screen=sstv toast=No_picture_to_send", 2, false },
+#endif
 #if CONFIG_SATELLITE_TLE
 	{ "Satellite asks to load TLEs when the store is empty", "satempty", "ok 6 9",
 	  "screen=satellite-passes shows=No_TLEs:_load_from_site", 4, false },

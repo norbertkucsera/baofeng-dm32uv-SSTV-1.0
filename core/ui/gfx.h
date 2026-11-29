@@ -145,5 +145,11 @@ static inline uint32_t gfx_pass_wait_ms(bool dirty, bool held, uint32_t since_dr
 }
 // Make the next flush send every row
 void gfx_invalidate(void);
+// A picture in full color past the 16-color frame buffer (a board with hal_display_t blit): rows y0 .. y1-1 of the
+// frame buffer are never sent while the hole is open, so what gfx_blit_row drew stays; gfx_hole(0, 0) closes it and
+// the next flush sends every row again. Frame buffer coordinates
+void gfx_hole(int y0, int y1);
+// w RGB565 pixels at (x, y) of the frame buffer's coordinates, straight to the panel; false when the board can't
+bool gfx_blit_row(int x, int y, int w, const uint16_t *rgb565);
 
 #endif

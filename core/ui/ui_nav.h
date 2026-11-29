@@ -46,6 +46,9 @@ typedef enum {
 	SCR_SATELLITE,			// selected satellite: live pass details and tracking controls
 	SCR_SATELLITE_TEXT,		// one 69-character TLE line
 	SCR_SIG_CHAIN,			// Settings > Signaling tones: one event's five steps (arg = sig_event_t)
+	SCR_SSTV,			// Tools > SSTV: the picture, receiving and sending (CONFIG_SSTV)
+	SCR_SSTV_MENU,			// SSTV's actions: send a picture, the send mode, stop
+	SCR_SSTV_MODE,			// SSTV send mode picker
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif
@@ -76,6 +79,10 @@ typedef struct {
 	char name[CODEPLUG_NAME_LEN + 1];
 } ui_target_t;
 
+#if CONFIG_SSTV
+// Every UI tick: the SSTV screen's picture rows (ui_sstv.c)
+void ui_sstv_tick(void);
+#endif
 #if CONFIG_SATELLITE_TLE
 void ui_menus_satellite_text(char *target, uint8_t line, void (*done)(void));
 void ui_satellite_passes_tick(void);
@@ -117,7 +124,7 @@ typedef struct {
 	bool (*key)(const input_event_t *ev);		// screen keys before the list's own (true: used)
 	void (*draw)(void);				// own drawing instead of the list
 	void (*enter)(void);				// on push
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_SSTV
 	void (*leave)(void);				// on leaving the stack (BACK, Home, replaced)
 #endif
 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)

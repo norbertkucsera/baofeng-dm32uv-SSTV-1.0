@@ -1314,7 +1314,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
 msgid "Zone for"
 msgstr "区域为"
 
-#: core/ui/ui_dual.c core/ui/ui_menus.c
+#: core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_sstv.c
 msgctxt "HINT_OK_PICK_BACK"
 msgid "OK pick  Back"
 msgstr "OK 选  返回"
@@ -4554,7 +4554,7 @@ msgctxt "SCAN_TOAST_LISTS_USE_QDMR"
 msgid "Edit scan lists in qdmr"
 msgstr "在 qdmr 中编辑扫描列表"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_sstv.c
 msgctxt "LANG_VALUE_IN_USE"
 msgid "In use"
 msgstr "使用中"
@@ -5678,6 +5678,131 @@ msgstr "此固件可能用于本电台的其他版本"
 msgctxt "DIAG_HINT"
 msgid "* more  Back"
 msgstr "* 更多  返回"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MSG_NO_MEMORY"
+msgid "Not now: DMR voice uses the memory"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MSG_NO_AUDIO"
+msgid "No receive audio"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MSG_NOT_FM"
+msgid "Pick an FM channel"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MSG_APRS"
+msgid "APRS uses this frequency"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MSG_NO_PICTURE"
+msgid "No picture to send"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MSG_TOO_LONG"
+msgid "Mode longer than the TX time-out"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MSG_TX"
+msgid "Couldn't send"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MSG_BUSY"
+msgid "Channel busy"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_UNAVAILABLE"
+msgid "SSTV unavailable"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STATUS_RECEIVING"
+msgid "Receiving"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STATUS_SENDING"
+msgid "Sending"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STATUS_WAITING"
+msgid "Waiting to send"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STATUS_LISTENING"
+msgid "Listening"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STATUS_OFF"
+msgid "Not listening"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_LABEL_SEND_MODE"
+msgid "Send"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_PICTURE_LOADED"
+msgid "Loaded"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_PICTURE_RX"
+msgid "Pic"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_HINT_SENDING"
+msgid "OK stop  Back"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_HINT_IDLE"
+msgid "OK send  # menu  < > pic"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_SEND_MODE"
+msgid "Send mode"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_SEND_1"
+msgid "Send picture 1"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_SEND_2"
+msgid "Send picture 2"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_SEND_LOADED"
+msgid "Send loaded picture"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_STOP"
+msgid "Stop sending"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_VALUE_EMPTY"
+msgid "Empty"
+msgstr ""
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CODEPLUG_WRITE"

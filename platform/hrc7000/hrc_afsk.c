@@ -30,6 +30,9 @@ static const uint8_t *tones;
 static uint16_t nbits;
 static int16_t amp;
 static volatile bool busy;
+#if CONFIG_SSTV
+static volatile audio_tap_pull_t pull_fn;	// fm_tx_inject: chunks come from it instead of afsk_mod (no end)
+#endif
 static bool routed;
 static bool done;
 static uint8_t drain;
@@ -47,6 +50,13 @@ static void fill(void)
 			if (done) {
 				return;
 			}
+#if CONFIG_SSTV
+			if (pull_fn != NULL) {
+				pull_fn(chunk, C7_PROMPT_CHUNK);
+				pending = true;
+				goto push;
+			}
+#endif
 			size_t n = afsk_mod(&mod, tones, nbits, amp, chunk, C7_PROMPT_CHUNK);
 			if (n == 0) {
 				done = true;
@@ -57,6 +67,9 @@ static void fill(void)
 			}
 			pending = true;
 		}
+#if CONFIG_SSTV
+push:
+#endif
 		if (!hrc_prompt_push(modem, chunk)) {	// waits after the FIFO showed room (prompt_fifo.h)
 			return;
 		}
@@ -81,6 +94,10 @@ void hrc_afsk_attach(hrc7000_t *m, const hrc_afsk_board_t *b)
 {
 	modem = m;
 	hooks = b;
+#if CONFIG_SSTV
+	// The nominal deviation (60 % of the 5 kHz peak) is about level 47 of the tones' scale (level 50 = 3.2 kHz peak)
+	hrc_afsk_tap.fm_tx_nominal_peak = (int16_t)(47 * b->amp_per_level);
+#endif
 }
 
 // The FIFO to the modulator: speaker PCM held off it first, so no beep chunk lands between the tones
@@ -132,11 +149,51 @@ static bool tx_busy(void)
 	return busy;
 }
 
+#if CONFIG_SSTV
+static void tx_stop(void);
+
+// hal_audio_tap_t.fm_tx_inject: the caller's PCM through the prompt FIFO, the same path and timer as the tones, until
+// it passes NULL or the board's tx_off stops it (radio_<board>.c calls tx_stop while the FIFO is routed). The pull
+// runs in the timer interrupt, 32 samples at a time
+static bool inject(audio_tap_pull_t pull, audio_tap_mode_t mode)
+{
+	(void)mode;		// the prompt FIFO feeds the modulator flat either way
+	if (pull == NULL) {
+		tx_stop();
+		return true;
+	}
+	if (modem == NULL || busy || !route(true)) {
+		return false;
+	}
+	pull_fn = pull;
+	done = false;
+	pending = false;
+	drain = 0;
+	if (!irq_set) {
+		hrc_irq_register(IRQ_TIMER4, tick);
+		hrc_irq_enable(IRQ_TIMER4, true);
+		irq_set = true;
+	}
+	fill();
+	busy = true;
+	hrc_timer_periodic(TIMER_AFSK, TICK_US);
+	return true;
+}
+
+hal_audio_tap_t hrc_afsk_tap = {
+	.caps = AUDIO_TAP_FM_TX | AUDIO_TAP_FM_TX_FLAT,
+	.fm_tx_inject = inject,
+};
+#endif
+
 static void tx_stop(void)
 {
 	uint32_t s = hrc_irq_save();
 	hrc_timer_stop(TIMER_AFSK);
 	busy = false;
+#if CONFIG_SSTV
+	pull_fn = NULL;
+#endif
 	hrc_irq_restore(s);
 	if (routed) {
 		route(false);

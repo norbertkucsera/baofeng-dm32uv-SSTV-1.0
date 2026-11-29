@@ -250,6 +250,21 @@ APRSLIB := $(CORE)/aprs/ax25.c $(CORE)/aprs/hdlc.c $(CORE)/aprs/afsk.c $(CORE)/a
 aprsTest: aprsTest.c $(APRSLIB) $(NMEALIB) $(wildcard $(CORE)/aprs/*.h)
 	$(CC) $(CFLAGS) -o $@ aprsTest.c $(APRSLIB) $(NMEALIB) -lm
 
+# SSTV: the mode tables, the encoder and the decoder, every mode round trip (docs/spec/sstv.md 8). Optimized: it
+# decodes several minutes of audio per mode
+TESTS   += sstvTest
+SSTVLIB := $(CORE)/sstv/sstv_modes.c $(CORE)/sstv/sstv_enc.c $(CORE)/sstv/sstv_dec.c
+
+sstvTest: sstvTest.c $(SSTVLIB) $(wildcard $(CORE)/sstv/*.h)
+	$(CC) $(CFLAGS) -O1 -o $@ sstvTest.c $(SSTVLIB) -lm
+
+# The SSTV service on simulated flash and a fake receive path (docs/spec/sstv.md 8)
+TESTS   += sstvSvcTest
+sstvSvcTest: sstvSvcTest.c $(SSTVLIB) $(CORE)/sstv/sstv_svc.c $(CORE)/storage/storage.c sim/sim_flash.c \
+		$(wildcard $(CORE)/sstv/*.h $(CORE)/storage/*.h) sim/sim_flash.h
+	$(CC) $(CFLAGS) -O1 -I$(ROOT)/hal -I. -DCONFIG_SSTV=1 -o $@ sstvSvcTest.c $(SSTVLIB) $(CORE)/sstv/sstv_svc.c \
+		$(CORE)/storage/storage.c sim/sim_flash.c -lm
+
 run: $(TESTS)
 	./spkAuxTest
 	./spkAuxTestMux
@@ -289,6 +304,8 @@ run: $(TESTS)
 	./ipGatewayTestAir440
 	./sfrTest
 	./aprsTest
+	./sstvTest
+	./sstvSvcTest
 	$(PYTHON) satelliteTleTest.py
 ifneq ($(TSHARK),)
 	@# Independent check of the frames the gateway sent: no malformed packets or bad checksums
@@ -744,7 +761,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
 # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
 # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
 # (ui_svc_stub.c) give way to the simulator's.
-UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_dual.c $(CORE)/radio/tones.c \
+UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_sstv.c $(CORE)/ui/ui_dual.c $(CORE)/radio/tones.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c $(CORE)/support/sha256.c $(CORE)/support/image_hash.c \
            $(CORE)/support/support_info.c sim/ui_sim.c sim/ui_png.c
@@ -773,6 +790,11 @@ uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+
+# The SSTV pages (docs/spec/sstv.md 5.4) with the service's weak stand-ins: no SSTV behind them
+TESTS   += uiFlowTestSstv
+uiFlowTestSstv: uiFlowTest.c $(UIDEPS) $(CORE)/sstv/sstv_modes.c
+	$(CC) $(UIFLAGS) -DCONFIG_SSTV=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/sstv/sstv_modes.c -lz
 
 # UI_LANG=<code> also builds that language in (CONFIG_LANG_<CODE>=1), so a gallery can render in a language that is
 # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
@@ -814,7 +836,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestSstv uiSim beepReel
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -824,6 +846,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./uiFlowTest
 	./uiFlowTestNoColor
 	./uiFlowTestSatellite
+	./uiFlowTestSstv
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
 .PHONY: run-ui ui-gallery ui-sheets
