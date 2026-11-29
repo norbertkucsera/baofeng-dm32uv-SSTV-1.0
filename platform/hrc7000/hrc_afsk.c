@@ -34,6 +34,32 @@ static volatile bool busy;
 static volatile audio_tap_pull_t pull_fn;	// fm_tx_inject: chunks come from it instead of afsk_mod (no end)
 #endif
 static bool routed;
+// The tones' balance and the modulator's pre-emphasis while they play: the board's (hrc_afsk_board_t), or what the
+// debug link's APRS SET fields 27 (space amplitude against mark, Q8; 0 the board's) and 28 (-1 the board's, 0 off,
+// 1 on) put in place for tuning on air (RAM only)
+static int16_t knob_space_q8;
+static int8_t knob_preemph = -1;
+static uint32_t saved_bw;
+static bool bw_changed;
+static int16_t amp_space;
+
+void aprs_test_knob(uint8_t field, int32_t v)
+{
+	if (field == 27)
+		knob_space_q8 = (int16_t)(v < 0 ? 0 : v > 512 ? 512 : v);
+	else if (field == 28)
+		knob_preemph = (int8_t)(v < -1 ? -1 : v > 1 ? 1 : v);
+}
+
+static int8_t preemph_now(void)
+{
+	return knob_preemph >= 0 ? knob_preemph : hooks->preemph_off ? 0 : -1;
+}
+
+static int16_t space_q8_now(void)
+{
+	return knob_space_q8 != 0 ? knob_space_q8 : hooks->space_q8 != 0 ? hooks->space_q8 : 256;
+}
 static bool done;
 static uint8_t drain;
 static bool irq_set;
@@ -57,7 +83,7 @@ static void fill(void)
 				goto push;
 			}
 #endif
-			size_t n = afsk_mod(&mod, tones, nbits, amp, chunk, C7_PROMPT_CHUNK);
+			size_t n = afsk_mod_twist(&mod, tones, nbits, amp, amp_space, chunk, C7_PROMPT_CHUNK);
 			if (n == 0) {
 				done = true;
 				return;
@@ -108,8 +134,16 @@ static bool route(bool on)
 		routed = hooks->tx_route(true);
 		if (!routed) {
 			hrc_audio_pcm_hold(false);
+		} else if (preemph_now() >= 0) {
+			saved_bw = hrc7000_rd(modem, C7_FM_BANDWIDTH);
+			hrc7000_wr(modem, C7_FM_BANDWIDTH, preemph_now() ? (saved_bw | 0x10u) : (saved_bw & ~0x10u));	// b4
+			bw_changed = true;
 		}
 		return routed;
+	}
+	if (bw_changed) {
+		hrc7000_wr(modem, C7_FM_BANDWIDTH, saved_bw);
+		bw_changed = false;
 	}
 	hooks->tx_route(false);
 	hrc_audio_pcm_hold(false);
@@ -129,6 +163,8 @@ static bool tx_start(const uint8_t *t, uint16_t n, uint16_t baud, uint16_t mark,
 	nbits = n;
 	int32_t a = (int32_t)level * hooks->amp_per_level;
 	amp = (int16_t)(a > 32000 ? 32000 : a);
+	int32_t sa = (int32_t)amp * space_q8_now() / 256;
+	amp_space = (int16_t)(sa > 32000 ? 32000 : sa);
 	afsk_mod_init(&mod, 8000u);
 	done = false;
 	pending = false;

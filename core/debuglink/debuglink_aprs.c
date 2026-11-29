@@ -109,9 +109,17 @@ static void text_arg(char *dst, const uint8_t *a, uint16_t n)
 }
 
 // DL_APRS_OP_SET: field u8, value u32 (signed fields as two's complement)
+// The board's AFSK tuning (fields 27, 28), where it has one (hrc_afsk.c); nothing elsewhere
+void aprs_test_knob(uint8_t field, int32_t v) __attribute__((weak));
+void aprs_test_knob(uint8_t field, int32_t v) { (void)field; (void)v; }
+
 static uint8_t set_field(uint8_t field, uint32_t val)
 {
 	aprs_cfg_t c;
+	if (field == 27 || field == 28) {
+		aprs_test_knob(field, (int32_t)val);	// the board's AFSK tone balance and pre-emphasis, for tuning (RAM only)
+		return DL_ST_OK;
+	}
 
 	aprs_get_cfg(&c);
 	switch (field) {

@@ -333,6 +333,11 @@ static void aprs_listen_route(bool on);
 // under space. Bench, 25 kHz: 435 gave 3.1 kHz peak, 725 4.7 kHz; 1450 and up are limited near 5.2 kHz
 static const hrc_afsk_board_t afsk_board = {
 	.tx_route = afsk_tx_route, .listen = aprs_listen_route, .amp_per_level = 9,
+	// On air (2026-11-30, a second radio's speaker into a microphone): with the modulator's pre-emphasis on, space came
+	// 6-11 dB over mark after the receiver's de-emphasis, with harmonics over 3 kHz, and iGates decoded nothing; other
+	// stations' packets came 8-10 dB the other way on the same path. Pre-emphasis off: +3 dB; space at -3 dB +6, at
+	// -9 dB +7. The middle of those
+	.preemph_off = true, .space_q8 = 128,
 };
 #endif
 

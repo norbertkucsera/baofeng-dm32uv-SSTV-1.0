@@ -34,6 +34,9 @@ void afsk_mod_init(afsk_mod_t *m, uint32_t rate);
 // Audio for bits [m->bit, nbits) of tones, up to max samples at amplitude amp. Returns the samples written; call
 // again until it returns 0
 size_t afsk_mod(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16_t amp, int16_t *out, size_t max);
+// The same with each tone at its own amplitude (a transmitter whose path tilts the tones: the twist corrected here)
+size_t afsk_mod_twist(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16_t amp_mark, int16_t amp_space,
+		      int16_t *out, size_t max);
 
 // A frame the demodulator found (FCS good): bytes without the FCS
 typedef void (*afsk_frame_fn)(const uint8_t *frame, size_t n, void *ctx);

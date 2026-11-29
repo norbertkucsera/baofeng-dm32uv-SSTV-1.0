@@ -19,6 +19,11 @@ typedef struct {
 	void (*listen)(bool on);
 	// PCM amplitude per level step (level 50 is the nominal 3 kHz peak; the modulator gain differs per board)
 	int16_t amp_per_level;
+	// The modulator's pre-emphasis off while the tones play (FM_BANDWIDTH b4): a board whose tone path is pre-emphasized
+	// twice sends space far over mark, which receivers can't decode
+	bool preemph_off;
+	// The space tone's amplitude against mark, Q8 (0 or 256: equal): what is left of the tilt after that
+	int16_t space_q8;
 } hrc_afsk_board_t;
 
 #if CONFIG_APRS_AFSK

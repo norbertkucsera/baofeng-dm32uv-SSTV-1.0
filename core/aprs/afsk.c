@@ -37,6 +37,12 @@ void afsk_mod_init(afsk_mod_t *m, uint32_t rate)
 
 size_t afsk_mod(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16_t amp, int16_t *out, size_t max)
 {
+	return afsk_mod_twist(m, tones, nbits, amp, amp, out, max);
+}
+
+size_t afsk_mod_twist(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16_t amp_mark, int16_t amp_space,
+		      int16_t *out, size_t max)
+{
 	uint32_t inc_mark = phase_inc(AFSK_MARK_HZ, m->rate), inc_space = phase_inc(AFSK_SPACE_HZ, m->rate);
 	size_t n = 0;
 	while (n < max) {
@@ -45,8 +51,9 @@ size_t afsk_mod(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16_t amp
 			break;
 		}
 		m->bit = bit;
-		out[n++] = (int16_t)(((int32_t)amp * sine[m->phase >> 24]) / 32767);
-		m->phase += hdlc_tone_bit(tones, bit) ? inc_mark : inc_space;
+		bool mark = hdlc_tone_bit(tones, bit);
+		out[n++] = (int16_t)(((int32_t)(mark ? amp_mark : amp_space) * sine[m->phase >> 24]) / 32767);
+		m->phase += mark ? inc_mark : inc_space;
 		m->sample++;
 	}
 	return n;
