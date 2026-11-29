@@ -61,10 +61,11 @@ typedef struct {
 static const flow_t flows[] = {
 #if CONFIG_SSTV
 	{ "SSTV page opens from Tools", "ok 6", "up ok", "screen=sstv shows=SSTV_unavailable", 4, false },
-	{ "SSTV actions on the menu key", "ok 6 up ok", "ctx", "screen=sstv-menu shows=Send_mode shows=Empty", 2, false },
-	{ "SSTV send mode picker lists the modes", "ok 6 up ok ctx", "ok", "screen=sstv-mode shows=Robot_36 shows=In_use", 2, false },
-	{ "SSTV mode picked goes back to the actions", "ok 6 up ok ctx ok", "down ok", "screen=sstv-menu", 2, false },
-	{ "SSTV empty picture can't be sent", "ok 6 up ok", "ok", "screen=sstv toast=No_picture_to_send", 2, false },
+	{ "SSTV actions on the menu key", "ok 6 up ok", "ctx", "screen=sstv-menu shows=Save_the_screen", 2, false },
+	{ "SSTV send mode from the actions", "ok 6 up ok ctx", "8", "screen=sstv-mode shows=Robot_36 shows=In_use", 2, false },
+	{ "SSTV mode picked goes back to the actions", "ok 6 up ok ctx 8", "down ok", "screen=sstv-menu", 2, false },
+	{ "SSTV empty screen isn't saved", "ok 6 up ok", "ok", "screen=sstv toast=No_picture_to_send", 2, false },
+	{ "SSTV hold OK clears the screen", "ok 6 up ok", "long:ok", "screen=sstv toast=Screen_cleared", 2, false },
 #endif
 #if CONFIG_SATELLITE_TLE
 	{ "Satellite asks to load TLEs when the store is empty", "satempty", "ok 6 9",

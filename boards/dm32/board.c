@@ -238,7 +238,7 @@ void board_early_init(void)
 // "EEPROM" image at 0x700000, a decoded calibration copy from other firmware left alone at 0x710000, the settings ring
 // and the sector journal after it, optional satellite snapshots at 0x71B000..0x71DFFF, the stub write-test sectors at
 // 0x71E000..0x71FFFF, the 1 MB open-firmware "flash" image at 0x720000 with room above it for the DMR ID database, the
-// native codeplug in the last 1 MB (its upper 512 KB the SSTV picture slots when built with SSTV). The factory calibration
+// native codeplug in the last 1 MB (the SSTV pictures instead when built with SSTV). The factory calibration
 // is read only, so the open-firmware CPS gets no calibration window
 static const hal_flash_map_t flash_map = {
 	.settings_addr = 0x711000u,
@@ -252,9 +252,9 @@ static const hal_flash_map_t flash_map = {
 	.calibration_addr = 0,
 	.calibration_size = 0,
 	.native_addr = 0xF00000u,
-	.native_size = CONFIG_SSTV ? 0x080000u : 0x100000u,
-	.picture_addr = CONFIG_SSTV ? 0xF80000u : 0u,
-	.picture_size = CONFIG_SSTV ? 0x080000u : 0u,	// a header sector and three 160 KB slots (320 x 256 RGB565)
+	.native_size = CONFIG_SSTV ? 0u : 0x100000u,
+	.picture_addr = CONFIG_SSTV ? 0xF00000u : 0u,
+	.picture_size = CONFIG_SSTV ? 0x100000u : 0u,	// a header sector and six 160 KB slots (320 x 256 RGB565)
 };
 static const hrc_flash_cfg_t flash_cfg = {
 	.cs_pin = PIN_FLASH_CS,

@@ -5720,13 +5720,13 @@ msgid "Channel busy"
 msgstr ""
 
 #: core/ui/ui_sstv.c
-msgctxt "SSTV_UNAVAILABLE"
-msgid "SSTV unavailable"
+msgctxt "SSTV_MSG_FLASH"
+msgid "Couldn't store the picture"
 msgstr ""
 
 #: core/ui/ui_sstv.c
-msgctxt "SSTV_STATUS_RECEIVING"
-msgid "Receiving"
+msgctxt "SSTV_UNAVAILABLE"
+msgid "SSTV unavailable"
 msgstr ""
 
 #: core/ui/ui_sstv.c
@@ -5737,6 +5737,16 @@ msgstr ""
 #: core/ui/ui_sstv.c
 msgctxt "SSTV_STATUS_WAITING"
 msgid "Waiting to send"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STATUS_SAVING"
+msgid "Saving..."
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STATUS_RECEIVING"
+msgid "Receiving"
 msgstr ""
 
 #: core/ui/ui_sstv.c
@@ -5755,13 +5765,8 @@ msgid "Send"
 msgstr ""
 
 #: core/ui/ui_sstv.c
-msgctxt "SSTV_PICTURE_LOADED"
-msgid "Loaded"
-msgstr ""
-
-#: core/ui/ui_sstv.c
-msgctxt "SSTV_PICTURE_RX"
-msgid "Pic"
+msgctxt "SSTV_LABEL_SAVED"
+msgid "Saved"
 msgstr ""
 
 #: core/ui/ui_sstv.c
@@ -5770,8 +5775,53 @@ msgid "OK stop  Back"
 msgstr ""
 
 #: core/ui/ui_sstv.c
-msgctxt "SSTV_HINT_IDLE"
-msgid "OK send  # menu  < > pic"
+msgctxt "SSTV_HINT_LIVE"
+msgid "OK save  hold OK clear  # menu"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_HINT_SAVED"
+msgid "OK send  < > pictures  # menu"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_TOAST_SAVING"
+msgid "Saving the screen"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_TOAST_CLEARED"
+msgid "Screen cleared"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_TOAST_SAVED"
+msgid "Saved as picture"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_SEND_SAVED"
+msgid "Send saved"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_VALUE_EMPTY"
+msgid "Empty"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_SAVE"
+msgid "Save the screen"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_CLEAR"
+msgid "Clear the screen"
+msgstr ""
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_MENU_SEND_SCREEN"
+msgid "Send the screen"
 msgstr ""
 
 #: core/ui/ui_sstv.c
@@ -5780,28 +5830,8 @@ msgid "Send mode"
 msgstr ""
 
 #: core/ui/ui_sstv.c
-msgctxt "SSTV_MENU_SEND_1"
-msgid "Send picture 1"
-msgstr ""
-
-#: core/ui/ui_sstv.c
-msgctxt "SSTV_MENU_SEND_2"
-msgid "Send picture 2"
-msgstr ""
-
-#: core/ui/ui_sstv.c
-msgctxt "SSTV_MENU_SEND_LOADED"
-msgid "Send loaded picture"
-msgstr ""
-
-#: core/ui/ui_sstv.c
 msgctxt "SSTV_MENU_STOP"
 msgid "Stop sending"
-msgstr ""
-
-#: core/ui/ui_sstv.c
-msgctxt "SSTV_VALUE_EMPTY"
-msgid "Empty"
 msgstr ""
 
 #: core/ui/ui_svc_storage.c

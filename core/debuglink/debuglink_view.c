@@ -3,6 +3,9 @@
 // The radio view as key=value text for GET_VIEW (docs/spec/debuglink.md 3.7). One key per line; keys are stable
 // (DL_VIEW_VERSION is bumped when one changes meaning or goes away); new keys may appear anywhere in a section.
 #include "config.h"
+#if CONFIG_SSTV
+#include "sstv/sstv_svc.h"
+#endif
 #include "board.h"
 #include "hal_time.h"
 #include "debuglink/debuglink.h"
@@ -101,6 +104,24 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "mode=%s\n", mode_key(v->ch.mode));
 	dl_text(t, "am=%u\nbcast=%u\nbcast_fault=%u\nbcast_khz=%u\n", v->am, v->bcast, v->bcast_fault, (unsigned)v->bcast_khz);
 	dl_text(t, "vfo=%u\nvfo_index=%u\n", v->vfo, v->vfo_index);
+#if CONFIG_SSTV
+	{
+		sstv_diag_t d;
+		sstv_status_t st;
+		sstv_get_diag(&d);
+		sstv_get_status(&st);
+		dl_text(t, "sstv.state=%u\nsstv.err=%u\nsstv.rx_on=%u\nsstv.tx_on=%u\nsstv.mem=%u\nsstv.dec=%u\nsstv.line=%u\n",
+			st.state, st.err, d.rx_on, d.tx_on, d.mem, d.dec_state, d.dec_line);
+		dl_text(t, "sstv.f=%d\nsstv.fa=%d\nsstv.quiet_ms=%u\nsstv.peak=%d\nsstv.samples=%u\n", d.f, d.fa, d.quiet_ms,
+			d.peak, (unsigned)d.samples);
+		dl_text(t, "sstv.vis_ok=%u\nsstv.vis_bad=%u\nsstv.syncs=%u\nsstv.images=%u\nsstv.complete=%u\n",
+			(unsigned)d.vis_ok, (unsigned)d.vis_bad, (unsigned)d.syncs, (unsigned)d.images, (unsigned)d.complete);
+		dl_text(t, "sstv.rx_rows=%u\nsstv.top=%u:%u\nsstv.under=%u:%u\nsstv.saving=%u\nsstv.dropped=%u\n"
+			"sstv.underruns=%u\nsstv.flash_errors=%u\nsstv.pictures=%u\n",
+			st.rx_rows, st.top, st.slot[st.top].rows, st.under, st.slot[st.under].rows, st.saving,
+			(unsigned)st.rows_dropped, (unsigned)d.underruns, (unsigned)d.flash_errors, (unsigned)st.pictures);
+	}
+#endif
 #if CONFIG_SATELLITE_TLE
 	radio_satellite_view_t satellite;
 	bool have_satellite = radio_get_satellite_view(&satellite);
