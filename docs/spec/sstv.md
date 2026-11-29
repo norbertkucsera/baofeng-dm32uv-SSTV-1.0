@@ -97,26 +97,33 @@ Memory: about 6 KB of decoder state (one scan's sums, the channels of a line, on
 
 ### 5.3 Picture store
 
-`hal_flash_map_t.picture_addr` / `picture_size`: a header sector (magic `SSTV`, the send mode, each slot's mode,
-rows and sequence, CRC-32), then three slots of 160 KB (320 x 256, RGB565, little endian).
+`hal_flash_map_t.picture_addr` / `picture_size` (1 MB): a header sector (magic `SSTV`, the send mode, each slot's
+mode, rows and sequence, CRC-32), then six slots of 160 KB (320 x 256, RGB565, little endian).
 
-- Slots 1 and 2 take received pictures in turn: the older is erased ahead, one sector per poll, while no picture is
-  coming in. A picture that starts before its slot is erased is shown but not kept. A picture under 16 rows isn't kept.
-- Slot 3 is for a picture loaded from a computer (section 6).
+- Slots 1 and 2 are the receive screen's two layers. A new picture swaps them: the last one goes under, and the new
+  one's rows are written over the older slot, each sector erased just before its first row. Row r of the screen is
+  the new picture's when it has come, else the last one's.
+- Slots 3 to 6 are the saved pictures. Save copies the screen as it is (a mix of two pictures included) into the
+  first free one, else the oldest, a few rows a poll. Delete frees one; a picture being saved or sent can't be
+  deleted.
+- Clear drops the screen's layers. What wasn't saved is lost.
 - The header is rewritten through the journal (`core/storage`) when no picture is coming in.
 
-### 5.4 Screen
+### 5.4 Screens
 
-Tools > SSTV: a status line (listening, receiving with the rows so far, sending with its percentage, or why not), the
-send mode and the picture shown, and the picture scaled to the width. The picture is drawn in full color straight to
-the panel (`hal_display_t.blit`, `gfx_blit_row`) inside a hole of the frame buffer (`gfx_hole`), because the frame
-buffer may hold 16 colors only.
+Tools > 10 SSTV (two digits: no key picks it) opens a menu:
 
-| Key | Does |
+| Row | Screen |
 |---|---|
-| OK | Send the picture shown; while sending, stop |
-| # (menu) | Actions: send mode, send picture 1, 2 or the loaded one, stop sending |
-| Left / Right, Up / Down | The other stored pictures |
+| 1 Receive | Listens while open. A status line (listening, receiving with the mode and rows, saving, or why not), `Mode: auto` (the VIS header names the mode), and the screen. OK or # (menu) opens its actions: Save the screen, Clear the screen |
+| 2 Send | A saved picture, its number and mode. Left / Right or Up / Down step through the saved pictures, # (menu) lists them. OK opens its actions: Send the picture (with the send mode), Stop sending, Delete the picture. The status line shows the send mode, or the progress while sending |
+| 3 Settings | Send mode: the eight modes with their length |
+
+Pictures are drawn in full color straight to the panel (`hal_display_t.blit`, `gfx_blit_row`) inside a hole of the
+frame buffer (`gfx_hole`), because the frame buffer may hold 16 colors only. The hole closes while a list is on top.
+
+The debug link's core section shows the service as `sstv.*` keys (state, decoder state and line, frequencies,
+level, VIS and sync counts, layers, flash errors).
 
 ## 6. Pictures to and from a computer (not written)
 
@@ -144,3 +151,7 @@ link carries pictures, not audio: a Robot 36 picture is 230 KB as RGB888, or abo
 | Each mode, slow clock | The sender 0.3 % slow: every row, mean error under 12 |
 | Each mode, cut off | Half the audio, then silence: ends incomplete with about half the rows |
 | Noise, steady tone | No picture starts |
+
+`tests/host/sstvSvcTest.c` runs the service on simulated flash and a fake receive path: a picture received, saved, a
+second one cut over it and the mix saved, the header reloaded, a send of the screen and of a saved picture decoded
+back, clear, delete. `uiFlowTestSstv` opens every SSTV screen.

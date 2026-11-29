@@ -60,11 +60,19 @@ typedef struct {
 
 static const flow_t flows[] = {
 #if CONFIG_SSTV
-	{ "SSTV page opens from Tools", "ok 6", "up ok", "screen=sstv shows=SSTV_unavailable", 4, false },
-	{ "SSTV actions on the menu key", "ok 6 up ok", "ctx", "screen=sstv-menu shows=Send_mode shows=Empty", 2, false },
-	{ "SSTV send mode picker lists the modes", "ok 6 up ok ctx", "ok", "screen=sstv-mode shows=Robot_36 shows=In_use", 2, false },
-	{ "SSTV mode picked goes back to the actions", "ok 6 up ok ctx ok", "down ok", "screen=sstv-menu", 2, false },
-	{ "SSTV empty picture can't be sent", "ok 6 up ok", "ok", "screen=sstv toast=No_picture_to_send", 2, false },
+	{ "SSTV shows as tool 10", "ok 6", "up", "screen=tools shows=10_SSTV", 2, false },
+	{ "SSTV menu opens from Tools", "ok 6", "up ok", "screen=sstv shows=Receive shows=Send shows=Settings", 4, false },
+	{ "SSTV Receive opens", "ok 6 up ok", "1", "screen=sstv-receive shows=Mode:_auto", 2, false },
+	{ "SSTV Receive actions on OK", "ok 6 up ok 1", "ok", "screen=sstv-actions shows=Save_the_screen shows=Clear_the_screen", 3, false },
+	{ "SSTV Receive actions on the menu key", "ok 6 up ok 1", "ctx", "screen=sstv-actions shows=Save_the_screen", 2, false },
+	{ "SSTV empty screen isn't saved", "ok 6 up ok 1 ok", "1", "screen=sstv-receive toast=No_picture_to_send", 2, false },
+	{ "SSTV clear the screen", "ok 6 up ok 1 ok", "2", "screen=sstv-receive toast=Screen_cleared", 2, false },
+	{ "SSTV Send with nothing saved", "ok 6 up ok", "2", "screen=sstv-send shows=No_saved_pictures", 2, false },
+	{ "SSTV Send actions on OK", "ok 6 up ok 2", "ok", "screen=sstv-actions shows=Send_the_picture shows=Stop_sending shows=Delete_the_picture", 4, false },
+	{ "SSTV Send pictures on the menu key", "ok 6 up ok 2", "ctx", "screen=sstv-pictures shows=Saved_1 shows=Empty", 3, false },
+	{ "SSTV Settings shows the send mode", "ok 6 up ok", "3", "screen=sstv-settings shows=Send_mode shows=Robot_36", 3, false },
+	{ "SSTV send mode picker", "ok 6 up ok 3", "1", "screen=sstv-mode shows=Robot_36 shows=In_use", 3, false },
+	{ "SSTV mode picked goes back to Settings", "ok 6 up ok 3 1", "down ok", "screen=sstv-settings", 2, false },	// the stand-in service keeps no mode
 #endif
 #if CONFIG_SATELLITE_TLE
 	{ "Satellite asks to load TLEs when the store is empty", "satempty", "ok 6 9",

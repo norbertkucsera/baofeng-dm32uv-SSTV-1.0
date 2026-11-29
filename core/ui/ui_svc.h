@@ -241,14 +241,18 @@ bool ui_svc_position_save_gps(void);	// save the current fresh board fix as the 
 #endif
 #if CONFIG_SSTV
 #include "sstv/sstv_svc.h"
-// SSTV (core/sstv/sstv_ui.c, docs/spec/sstv.md 5): the screen's calls; none of them waits for the flash or the radio
+// SSTV (core/sstv/sstv_ui.c, docs/spec/sstv.md 5): the screen's calls; none of them waits for the radio
 void ui_svc_sstv_listen(bool on);
-bool ui_svc_sstv_send(uint8_t slot);		// false: refused (status err says why)
+bool ui_svc_sstv_send(uint8_t src);		// a saved slot or SSTV_SRC_SCREEN; false: refused (status err)
 void ui_svc_sstv_cancel(void);
 void ui_svc_sstv_set_mode(uint8_t mode);
+bool ui_svc_sstv_save(void);			// the screen as it is into a saved slot; false: refused (status err)
+void ui_svc_sstv_reset(void);			// clear the screen, drop what wasn't saved, listen again
+bool ui_svc_sstv_delete(uint8_t slot);		// a saved picture; false: refused (status err)
 bool ui_svc_sstv_status(sstv_status_t *s);	// false: no SSTV here
 bool ui_svc_sstv_row(uint16_t *row, uint16_t *rgb565);	// the next received row to draw
-bool ui_svc_sstv_slot_row(uint8_t slot, uint16_t row, uint16_t *rgb565);	// a stored picture's row (a flash read)
+bool ui_svc_sstv_screen_row(uint16_t row, uint16_t *rgb565);	// the screen's row (a flash read); false: black
+bool ui_svc_sstv_slot_row(uint8_t slot, uint16_t row, uint16_t *rgb565);	// a saved picture's row (a flash read)
 #endif
 #if CONFIG_SATELLITE_TLE
 uint8_t ui_svc_satellite_count(void);

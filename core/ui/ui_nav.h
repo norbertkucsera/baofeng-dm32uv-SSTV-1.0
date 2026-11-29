@@ -46,8 +46,12 @@ typedef enum {
 	SCR_SATELLITE,			// selected satellite: live pass details and tracking controls
 	SCR_SATELLITE_TEXT,		// one 69-character TLE line
 	SCR_SIG_CHAIN,			// Settings > Signaling tones: one event's five steps (arg = sig_event_t)
-	SCR_SSTV,			// Tools > SSTV: the picture, receiving and sending (CONFIG_SSTV)
-	SCR_SSTV_MENU,			// SSTV's actions: send a picture, the send mode, stop
+	SCR_SSTV,			// Tools > SSTV: Receive, Send, Settings (CONFIG_SSTV)
+	SCR_SSTV_RX,			// SSTV Receive: the screen pictures come in on
+	SCR_SSTV_TX,			// SSTV Send: a saved picture to send
+	SCR_SSTV_ACTIONS,		// a picture screen's actions (arg: 0 Receive's, 1 Send's)
+	SCR_SSTV_PICTURES,		// the saved pictures, to pick the one Send shows
+	SCR_SSTV_SETTINGS,		// SSTV settings: the send mode
 	SCR_SSTV_MODE,			// SSTV send mode picker
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests

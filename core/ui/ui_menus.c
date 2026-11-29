@@ -62,7 +62,8 @@ extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
 #endif
 extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
 #if CONFIG_SSTV
-extern const ui_scr_def_t ui_sstv_screen, ui_sstv_menu_screen, ui_sstv_mode_screen;	// ui_sstv.c
+extern const ui_scr_def_t ui_sstv_screen, ui_sstv_rx_screen, ui_sstv_tx_screen, ui_sstv_actions_screen,
+	ui_sstv_pictures_screen, ui_sstv_settings_screen, ui_sstv_mode_screen;	// ui_sstv.c
 #endif
 #if CONFIG_SATELLITE_TLE
 extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
@@ -6471,6 +6472,14 @@ static void tools_item(uint16_t row, ui_item_t *it)
 		return;
 	str_copy(it->label, sizeof it->label, tr(names[i]));
 	item_num(it, (uint16_t)(i + 1u));	// the tool's own number, not its row (see the enum)
+	if (i == T_SSTV) {
+		// Tool 10: two digits, so no key picks it (0 is the zone offer's); the number goes in the label
+		sbuf_t nb;
+		sb_init(&nb, it->label, sizeof it->label);
+		sb_str(&nb, "10 ");
+		sb_str(&nb, tr(names[i]));
+		it->num = 0;
+	}
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
 	switch (i) {
@@ -8291,7 +8300,11 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 #if CONFIG_SSTV
 	[SCR_SSTV] = &ui_sstv_screen,
-	[SCR_SSTV_MENU] = &ui_sstv_menu_screen,
+	[SCR_SSTV_RX] = &ui_sstv_rx_screen,
+	[SCR_SSTV_TX] = &ui_sstv_tx_screen,
+	[SCR_SSTV_ACTIONS] = &ui_sstv_actions_screen,
+	[SCR_SSTV_PICTURES] = &ui_sstv_pictures_screen,
+	[SCR_SSTV_SETTINGS] = &ui_sstv_settings_screen,
 	[SCR_SSTV_MODE] = &ui_sstv_mode_screen,
 #endif
 #if CONFIG_SATELLITE_TLE

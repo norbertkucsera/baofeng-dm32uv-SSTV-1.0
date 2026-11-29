@@ -2773,7 +2773,7 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	// A banner's countdown ticks; one that waits for the user has none
 	bool fast = v->state == RS_TX || stack[sp].scr == SCR_DIAG || (ui_st.banner.kind != UI_BANNER_NONE && !ui_st.banner.hold);
 #if CONFIG_SSTV
-	fast = fast || stack[sp].scr == SCR_SSTV;	// the progress line while a picture comes in or goes out
+	fast = fast || stack[sp].scr == SCR_SSTV_RX || stack[sp].scr == SCR_SSTV_TX;	// the progress line while a picture comes in or goes out
 #endif
 #if CONFIG_SUPPORT_INFO
 	fast = fast || (stack[sp].scr == SCR_ABOUT && ui_about_busy());	// each redraw hashes a step of the image
