@@ -501,6 +501,8 @@
  "flash.task.backup.text": "Save the firmware, channels, settings and calibration to a file.",
  "flash.task.restore": "Restore",
  "flash.task.restore.text": "Restore a radio from a backup file.",
+ "flash.task.updatemode": "Install in Update Mode",
+ "flash.task.updatemode.text": "Install straight through the radio's update mode, for a radio that doesn't answer otherwise. Keep the original firmware file at hand for the codec.",
  "flash.task.help": "Troubleshooting",
  "flash.task.help.text": "Recover a radio after a failed or incomplete installation.",
  "flash.task.restart": "Radio Stuck in Update Mode",

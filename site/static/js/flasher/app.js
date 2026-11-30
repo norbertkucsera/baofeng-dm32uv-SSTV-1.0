@@ -367,6 +367,7 @@ const STEPS = {
 	install: ["radio", "build", "now", "codec", "write", "done"],
 	backup: ["radio", "backup"],
 	restart: ["radio", "restart"],
+	updatemode: ["radio"],	// then the install's own steps, as a reinstall in update mode (startUpdateMode)
 	restore: ["bundle", "restore"],
 	help: ["radio", "symptom", "recover"],
 };
@@ -383,6 +384,25 @@ function stepsFor() {
 	return S.task === "update" && S.editBuild ? [s[0], "build", ...s.slice(1)] : s;
 }
 const backend = () => backendOf(S.radio);
+
+// The radio's way to install in its factory update mode, when its backend has one (the help task's "Reinstall in
+// Factory Update Mode"): null otherwise
+const updateModeRoute = (r) => (backendOf(r).recovery?.extra?.(r, S.data.fb) || []).find((x) => x.id === "updatemode") || null;
+
+// Install in update mode straight from the start: for a radio the owner knows answers only there, the install skips
+// asking the cable for RadioFoundry (and the wait for it to give up) and goes through the radio's own loader, as the
+// help task's reinstall does
+function startUpdateMode() {
+	const own = updateModeRoute(S.radio);
+	if (!own) return;
+	S.task = "install";
+	S.recovering = true;
+	S.step = 0;
+	S.now = { kind: "unknown" };
+	S.requested = S.board.keep_codec_supported ? KEEP : null;
+	own.prepare();
+	render();
+}
 // A radio without a display: what the page tells the user to look at can't be its screen
 const noScreen = () => hasNoScreen(S.radio);
 
@@ -890,7 +910,7 @@ function startView() {
 		...support,
 		panel(t("flash.start.title"),
 			h("div", { class: "choice-grid" }, choice("update", "⟳"), choice("install", "⤓"), choice("backup", "⎘"), choice("restore", "↺"), choice("restart", "⏻"),
-				choice("help", "?"))),
+				choice("updatemode", "⚡"), choice("help", "?"))),
 		h("details", { class: "small" }, h("summary", {}, t("flash.start.privacy_title")), h("p", {}, t("flash.start.privacy"))),
 		h("p", { class: "small muted" }, S.sim ? h("a", { href: "#", onclick: (e) => { e.preventDefault(); location.hash = ""; location.reload(); } }, t("flash.sim.leave"))
 			: simLinks()));
@@ -1107,9 +1127,9 @@ function updateView() {
 
 function radioView() {
 	const list = h("div", { class: "choice-grid" }, S.data.radios.map((r) => {
-		const ok = available(r, S.task === "backup" ? "backup" : "install");
+		const ok = available(r, S.task === "backup" ? "backup" : "install") && (S.task !== "updatemode" || !!updateModeRoute(r));
 		return h("button", { class: "choice", type: "button", "aria-pressed": String(S.radio?.id === r.id), disabled: !ok,
-			onclick: () => { selectRadio(r); next(); } },
+			onclick: () => { selectRadio(r); if (S.task === "updatemode") startUpdateMode(); else next(); } },
 		h("img", { src: ROOT + r.image, alt: "" }), h("strong", {}, r.name),
 		h("span", { class: "small muted" }, r.also.join(", ")),
 		h("span", { class: "small" }, ok ? t(`status.${r.status}`) : t("flash.radio.not_yet")),
@@ -1137,7 +1157,7 @@ function radioView() {
 	const status = h("div");
 	S.forward(null);	// picking a radio is the step's action
 	return panel(t("flash.radio.title"), list,
-		S.task === "help" ? null : h("p", { class: "small muted detect" }, t("flash.radio.detect_hint"), " ", detect), status);
+		S.task === "help" || S.task === "updatemode" ? null : h("p", { class: "small muted detect" }, t("flash.radio.detect_hint"), " ", detect), status);
 }
 
 // A radio card's hardware variants (board.toml [hardware] variants): which codes are supported, which in development,
