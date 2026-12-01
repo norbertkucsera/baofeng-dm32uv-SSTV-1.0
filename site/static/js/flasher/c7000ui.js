@@ -23,7 +23,7 @@ import * as c7 from "./c7000.js";
 import { openVendorFile, describe as describeVendorFile, analysisCandidate, whyNot } from "./vendorfile.js";
 import { pickProblem } from "./explain.js";
 import { upgradeSlot } from "./c7000v1.js";
-import { radioTop, hasNoScreen } from "./radiotop.js";
+import { radioTop, hasNoScreen, holdKeys, keyLabel } from "./radiotop.js";
 import { putBlob, getBlob } from "./codecsave.js";
 import { makeBundle, describeFirmware, bundleName } from "./backup.js";
 import { register } from "./backends.js";
@@ -249,6 +249,7 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 
 	// err: an error's text (errorText: reported) or {text} for a message that is no error of the page's
 	const cableStep = (err = null) => {
+		const quick = quickRoute();
 		show({ led: "off", screen: "any", note: t("flash.c7.visual.cable") },
 			h("ol", { class: "steps c7-big" },
 				h("li", {}, t("flash.c7.connect.step_cable")),
@@ -256,9 +257,23 @@ function connectPanel(onReady, { onUpdateMode = null, restart = false } = {}) {
 			!err ? null : typeof err === "string" ? errorNotice(err) : notice(err.text, "bad"),
 			h("p", { class: "small muted" }, t("flash.c7.connect.no_cable"), " ",
 				h("a", { href: "#", onclick: (e) => { e.preventDefault(); start(true); } }, t("flash.c7.connect.all_ports"))),
-			h("details", { class: "small" }, h("summary", {}, t("flash.c7.connect.which_port")), h("p", {}, t("flash.c7.connect.which_port_text"))));
-		act(button(t("flash.c7.connect.choose"), () => start(false), { primary: true }));
+			h("details", { class: "small" }, h("summary", {}, t("flash.c7.connect.which_port")), h("p", {}, t("flash.c7.connect.which_port_text"))),
+			quick ? h("p", { class: "small muted" }, t(`flash.c7.connect.factory_quick_${quick.needs}`, { keys: quickKeys() })) : null);
+		// [alternative, main]: straight to the factory update mode, for an owner who knows the radio is (or goes) there
+		act(quick ? button(t("flash.c7.connect.factory", { keys: quickKeys() }), quickStart, { quiet: true }) : null,
+			button(t("flash.c7.connect.choose"), () => start(false), { primary: true }));
 	};
+	// The factory update mode as a choice next to Choose Cable: the cable is opened and the install goes through the
+	// radio's own loader at once, without asking the cable for RadioFoundry or the stock firmware and waiting for them
+	// to give up (the help task's reinstall does the same). Its keys as the radio's labels name them
+	const quickRoute = () => (!restart && toIap && !c.forceIap ? factoryRoute(radio, S().data.fb) : null);
+	// a cable not picked leaves Choose Cable as it was
+	const quickStart = async () => {
+		c.forceIap = true;
+		await start(false);
+		if (c.how !== "iap") c.forceIap = false;
+	};
+	const quickKeys = () => holdKeys(radio).map((k) => keyLabel(k)).join(" + ");
 
 	const start = async (any) => {
 		try {

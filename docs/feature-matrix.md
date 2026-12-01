@@ -462,6 +462,15 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | Debug link over the air (UDP 3335 over DMR IP) and the detour (debug link 0x27, 0x28) | `DEBUGLINK_DMRIP` | 6,836* | 6,524* | Bench only, never in a release. About 0.8 KB RAM ([debuglink.md](spec/debuglink.md) 7) |
 | Voice capture for receive tests: the next 32 voice frames received, read over the debug link | `VOICE_CAPTURE` | 264* | 284* | Bench only, never in a release ([debuglink](spec/debuglink.md)) |
 
+## Tools
+
+| Feature | Switch | Bytes DM-1701 | Bytes MD-380 | Notes |
+|---|---|---:|---:|---|
+| SSTV pictures: receive and send slow-scan TV on FM (Tools > SSTV) | `SSTV` | — | — | Needs `APRS_RX` (the FM audio paths) ([sstv](spec/sstv.md)) |
+| Fox hunt: signal strength meter, history and tone (Tools > Fox hunt) | `FOX` | — | — | ([fox-hunt](spec/fox-hunt.md)) |
+| Parrot: what is received on FM recorded and sent back on the channel (Tools > Parrot) | `PARROT` | — | — | Needs `APRS_RX`. The radio transmits by itself ([parrot](spec/parrot.md)) |
+| Locator: the group's positions on a radar, over the air only (Tools > Locator) | `LOCATOR` | — | — | Needs `APRS_RX`. About 3.8 KB ([locator](spec/locator.md)) |
+
 ## Whole images
 
 ### DM-1701 and MD-380
