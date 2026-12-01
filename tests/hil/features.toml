@@ -322,6 +322,23 @@ spec = "docs/spec/aprs.md"
 switch = "APRS_IGATE"
 spec = "docs/spec/aprs.md"
 
+[feature.locator]
+switch = "LOCATOR"
+spec = "docs/spec/locator.md"
+source = ["core/ui/ui_locator.c", "core/ui/ui_plot.c"]
+
+[feature.sstv]
+switch = "SSTV"
+spec = "docs/spec/sstv.md"
+
+[feature.parrot]
+switch = "PARROT"
+spec = "docs/spec/parrot.md"
+
+[feature.fox]
+switch = "FOX"
+spec = "docs/spec/fox-hunt.md"
+
 [feature.gps_sky]
 switch = "GPS_SKY"
 hardware = "a GPS receiver"

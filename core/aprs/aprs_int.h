@@ -34,7 +34,8 @@ typedef struct {
 #endif
 
 typedef struct {
-	aprs_cfg_t cfg;
+	aprs_cfg_t cfg;		// the APRS settings (the Locator, while it runs, takes over a few at their use: locator.md 3)
+	aprs_loc_t loc;
 	aprs_beacon_cfg_t bcfg;
 	aprs_beacon_t bc;
 	uint32_t now;
@@ -44,6 +45,7 @@ typedef struct {
 #if CONFIG_APRS_AFSK
 	// The AX.25 half (aprs_ax25.c)
 	char comment[CODEPLUG_APRS_COMMENT + 1];	// from the codeplug's APRS configuration 1
+	char loc_tag[8];	// "LOC:12": the Locator's comment, the group (locator.md 3)
 	char test_call[AX25_CALL_LEN + 4];
 	ax25_addr_t me;
 	bool me_ok;
@@ -91,6 +93,14 @@ typedef struct {
 } aprs_state_t;
 
 extern aprs_state_t aprs_s;
+
+// The Locator runs: on, with a frequency (locator.md 3). Then the engine sends and hears on its frequency, with its
+// path, interval and group tag, digipeats for the group only when it says so, and never gates to APRS-IS. Built without
+// CONFIG_LOCATOR, never: the overlay compiles away
+static inline bool aprs_loc_active(void)
+{
+	return CONFIG_LOCATOR && aprs_s.loc.on && aprs_s.loc.freq_hz != 0;
+}
 extern void (*aprs_lock_fn)(void);
 extern void (*aprs_unlock_fn)(void);
 #define LOCK()		aprs_lock_fn()

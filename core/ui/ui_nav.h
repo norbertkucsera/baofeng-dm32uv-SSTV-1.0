@@ -55,6 +55,8 @@ typedef enum {
 	SCR_SSTV_MODE,			// SSTV send mode picker
 	SCR_FOX,			// Tools > Fox hunt: the signal strength, its history, the tone (CONFIG_FOX)
 	SCR_PARROT,			// Tools > Parrot: on or off, what it is doing, the last recording (CONFIG_PARROT)
+	SCR_LOCATOR,			// Tools > Locator: the group's positions on a radar (CONFIG_LOCATOR)
+	SCR_LOCATOR_SET,		// the Locator's settings
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif

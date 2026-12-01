@@ -82,6 +82,15 @@ bool aprs_parse(const ax25_addr_t *dst, const uint8_t *info, size_t n, aprs_pars
 uint32_t aprs_distance_m(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2);
 uint16_t aprs_bearing_deg(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2);
 
+// --- Locator (docs/spec/locator.md 2): a group's tag at the start of a position's comment ---
+#define APRS_LOC_TAG		"LOC:"
+// "LOC:12" for group 12 into out (cap at least 7); its length
+size_t aprs_loc_tag(uint8_t group, char *out, size_t cap);
+// The group a comment starts with ("LOC:12", then the end, a space or anything not a digit), 0 for none
+uint8_t aprs_loc_group(const char *text, size_t len);
+// The Locator's interval for its setting's code: 30 s, 1, 2, 5, 10 min (an unknown code: 1 min)
+uint16_t aprs_loc_interval_s(uint8_t code);
+
 // Base 91 helpers (exposed for the tests)
 void aprs_base91(uint32_t v, uint8_t digits, char *out);
 uint32_t aprs_base91_value(const char *s, uint8_t digits);

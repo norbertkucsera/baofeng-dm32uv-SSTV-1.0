@@ -54,7 +54,36 @@ const char *aprs_region_name(uint8_t region)
 
 const char *aprs_path_text(uint8_t path)
 {
-	return path < APRS_PATH_COUNT ? path_texts[path] : "";
+	return path < APRS_PATH_COUNT ? path_texts[path] : path == APRS_PATH_LOCATOR ? APRS_LOC_PATH : "";
+}
+
+// What the engine sends and hears with now: the Locator's while it runs (locator.md 3), else the settings'
+static uint32_t freq_now(void)
+{
+	return aprs_loc_active() ? aprs_s.loc.freq_hz : aprs_cfg_freq(&aprs_s.cfg);
+}
+
+static const char *path_now(void)
+{
+	return aprs_path_text(aprs_loc_active() ? APRS_PATH_LOCATOR : aprs_s.cfg.path);
+}
+
+#if CONFIG_APRS_RX
+static uint8_t digi_now(void)
+{
+	return aprs_loc_active() ? (aprs_s.loc.relay ? APRS_DIGI_FILL_IN : APRS_DIGI_OFF) : aprs_s.cfg.digi;
+}
+
+static bool rx_on_now(void)
+{
+	return aprs_s.cfg.rx_on || aprs_loc_active();
+}
+#endif
+
+// Our packets to APRS-IS: never while the Locator runs
+static bool to_is_now(void)
+{
+	return aprs_s.cfg.to_is && aprs_s.cfg.kiss && !aprs_loc_active();
 }
 
 uint32_t aprs_cfg_freq(const aprs_cfg_t *c)
@@ -300,6 +329,7 @@ void aprs_ax25_identity(void)
 	if (have_cp) {
 		memcpy(aprs_s.comment, cp.comment, sizeof(aprs_s.comment));
 	}
+	aprs_loc_tag(aprs_s.loc.group, aprs_s.loc_tag, sizeof(aprs_s.loc_tag));
 	aprs_s.block = rf_block();
 	aprs_changed();
 	bool writing = aprs_s.cp_writing;
@@ -328,7 +358,7 @@ static bool band_tx(uint32_t hz)
 
 static uint8_t rf_block(void)
 {
-	uint32_t hz = aprs_cfg_freq(&aprs_s.cfg);
+	uint32_t hz = freq_now();
 	if (!aprs_s.me_ok) {
 		return APRS_NO_CALL;
 	}
@@ -464,7 +494,7 @@ static void host_is_line(const char *line, size_t n)
 // Our own packet straight to APRS-IS: "CALL>APRDF?,TCPIP*:info"
 static void own_to_is(const char *info, size_t n)
 {
-	if (!aprs_s.cfg.to_is || !aprs_s.cfg.kiss || !aprs_s.me_ok) {
+	if (!to_is_now() || !aprs_s.me_ok) {
 		return;
 	}
 	char line[AX25_CALL_LEN + 4 + 20 + AX25_INFO_MAX];
@@ -495,7 +525,7 @@ static size_t build_beacon(const position_fix_t *f)
 	r.compressed = aprs_s.cfg.compressed;
 	r.messaging = aprs_s.cfg.messaging;
 	r.ambiguity = aprs_s.cfg.compressed ? 0 : position_ambiguity();
-	r.comment = aprs_s.comment;
+	r.comment = aprs_loc_active() ? aprs_s.loc_tag : aprs_s.comment;	// the group's tag (locator.md 3)
 	return aprs_build_position(&r, aprs_s.info, sizeof(aprs_s.info));
 }
 
@@ -514,10 +544,10 @@ bool aprs_ax25_beacon(const position_fix_t *f, bool rf)
 		return false;
 	}
 	note_info(n);
-	if (rf && aprs_s.block == APRS_OK && queue_frame(K_BEACON, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n)) {
+	if (rf && aprs_s.block == APRS_OK && queue_frame(K_BEACON, path_now(), aprs_s.info, n)) {
 		any = true;
 	}
-	if (aprs_s.cfg.to_is && aprs_s.cfg.kiss && aprs_s.me_ok) {
+	if (to_is_now() && aprs_s.me_ok) {
 		own_to_is(aprs_s.info, n);
 		any = true;
 	}
@@ -526,7 +556,7 @@ bool aprs_ax25_beacon(const position_fix_t *f, bool rf)
 
 bool aprs_ax25_can_send(void)
 {
-	return aprs_s.block == APRS_OK || (aprs_s.cfg.to_is && aprs_s.cfg.kiss);
+	return aprs_s.block == APRS_OK || to_is_now();
 }
 
 void aprs_ax25_view(aprs_view_t *v)
@@ -600,7 +630,7 @@ static void relay_tick(uint32_t now_ms)
 	size_t n = o.kind == APRS_RELAY_OUT_DELIVER ?
 		aprs_relay_info(&o, me, APRS_TOCALL, aprs_s.info, sizeof(aprs_s.info)) :
 		aprs_build_message(o.to, o.text, NULL, aprs_s.info, sizeof(aprs_s.info));	// a notice: no ack asked
-	if (n != 0 && queue_frame(K_RELAY, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n)) {
+	if (n != 0 && queue_frame(K_RELAY, path_now(), aprs_s.info, n)) {
 		aprs_changed();
 	}
 }
@@ -640,7 +670,7 @@ void aprs_ax25_tick(uint32_t now_ms)
 void aprs_ax25_service(void)
 {
 	// This half's view fields first: the returns below leave them set
-	aprs_s.v.freq_hz = aprs_cfg_freq(&aprs_s.cfg);
+	aprs_s.v.freq_hz = freq_now();
 	aprs_s.v.block = aprs_s.block;
 	aprs_s.v.msg_pending = aprs_s.out.active;
 	aprs_s.v.msg_tries = aprs_s.out.tries;
@@ -657,7 +687,7 @@ void aprs_ax25_service(void)
 		return;
 	}
 	size_t n = aprs_build_message(aprs_s.out.to, aprs_s.out.text, aprs_s.out.msgno, aprs_s.info, sizeof(aprs_s.info));
-	if (n != 0 && queue_frame(K_MSG, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n)) {
+	if (n != 0 && queue_frame(K_MSG, path_now(), aprs_s.info, n)) {
 		own_to_is(aprs_s.info, n);
 		aprs_s.out.tries++;
 		aprs_s.out.next_ms = aprs_s.now + (MSG_RETRY_MS << (aprs_s.out.tries - 1u));
@@ -858,7 +888,7 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK) {
 		size_t n = aprs_build_ack(from, p->msgno, false, aprs_s.info, sizeof(aprs_s.info));
 		if (n != 0) {
-			queue_frame(K_ACK, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n);
+			queue_frame(K_ACK, path_now(), aprs_s.info, n);
 		}
 	}
 }
@@ -918,15 +948,15 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	if (p.type == APRS_T_THIRD_PARTY && aprs_s.me_ok) {
 		third_party_in(&f);
 	}
-	if (aprs_s.cfg.igate && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
+	if (aprs_s.cfg.igate && !aprs_loc_active() && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
 	    aprs_igate_rf_to_is(&aprs_s.dedup_gate, &f, &aprs_s.me, now_ms, aprs_s.gate, sizeof(aprs_s.gate)) == APRS_GATE_OK) {
 		host_is_line(aprs_s.gate, strlen(aprs_s.gate));
 		aprs_s.v.igated++;
 	}
-	if (aprs_s.cfg.digi != APRS_DIGI_OFF && aprs_s.me_ok && aprs_s.block == APRS_OK) {
+	if (digi_now() != APRS_DIGI_OFF && aprs_s.me_ok && aprs_s.block == APRS_OK) {
 		ax25_frame_t out;
 		uint8_t buf[AX25_FRAME_MAX];
-		if (aprs_digi(&aprs_s.dedup_digi, &f, &out, &aprs_s.me, aprs_s.cfg.digi, now_ms)) {
+		if (aprs_digi(&aprs_s.dedup_digi, &f, &out, &aprs_s.me, digi_now(), now_ms)) {
 			size_t k = ax25_encode(&out, buf, sizeof(buf));
 			if (k != 0 && queue_raw(K_DIGI, buf, k)) {
 				aprs_s.v.digi_sent++;
@@ -992,12 +1022,12 @@ void aprs_rx_release(void)
 
 uint32_t aprs_rx_freq(void)
 {
-	return aprs_s.cfg.rx_on && aprs_can_receive() ? aprs_cfg_freq(&aprs_s.cfg) : 0u;
+	return rx_on_now() && aprs_can_receive() ? freq_now() : 0u;
 }
 
 uint32_t aprs_mute_hz(void)
 {
-	return aprs_s.cfg.mute ? aprs_cfg_freq(&aprs_s.cfg) : 0u;
+	return aprs_s.cfg.mute ? freq_now() : 0u;
 }
 
 // The receive path: on while receiving FM with the setting on (radio task, outside the lock)
@@ -1005,7 +1035,7 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 {
 	const hal_afsk_t *h = board.afsk;
 	bool own = rx_by_board();
-	bool want = aprs_s.cfg.rx_on && r->fm_rx && r->rx_hz != 0 && r->rx_hz == aprs_cfg_freq(&aprs_s.cfg) &&
+	bool want = rx_on_now() && r->fm_rx && r->rx_hz != 0 && r->rx_hz == freq_now() &&
 		    (own || rx_by_stream());
 	// The wait only after a refusal: an old rx_retry_ms compared 24.8 days later would read as in the future
 	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
@@ -1115,7 +1145,7 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 	}
 	hdlc_enc_flags(&e, TAIL_FLAGS - 1u);	// room checked above
 	aprs_s.taken = n;
-	job->hz = aprs_cfg_freq(&aprs_s.cfg);
+	job->hz = freq_now();
 	job->narrow = aprs_s.cfg.narrow;
 	job->level = aprs_s.cfg.level;
 	job->tones = aprs_s.tones;
@@ -1169,7 +1199,7 @@ bool aprs_send_status(const char *text)
 {
 	LOCK();
 	size_t n = aprs_build_status(text, aprs_s.info, sizeof(aprs_s.info));
-	bool ok = n != 0 && aprs_s.block == APRS_OK && queue_frame(K_STATUS, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n);
+	bool ok = n != 0 && aprs_s.block == APRS_OK && queue_frame(K_STATUS, path_now(), aprs_s.info, n);
 	if (n != 0) {
 		own_to_is(aprs_s.info, n);
 	}
@@ -1375,7 +1405,7 @@ void aprs_host_is_line(const char *line, size_t n, uint32_t now_ms)
 #if CONFIG_APRS_IGATE
 	LOCK();
 	aprs_s.now = now_ms;
-	if (aprs_s.cfg.igate_tx && aprs_s.cfg.kiss && aprs_s.me_ok && aprs_s.block == APRS_OK) {
+	if (aprs_s.cfg.igate_tx && !aprs_loc_active() && aprs_s.cfg.kiss && aprs_s.me_ok && aprs_s.block == APRS_OK) {
 		aprs_igate_env_t env = { heard_direct, heard_rf, NULL };
 		size_t len;
 		if (aprs_igate_is_to_rf(&aprs_s.dedup_is, line, n, &aprs_s.me, &env, now_ms, aprs_s.info, sizeof(aprs_s.info), &len) &&

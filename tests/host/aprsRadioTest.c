@@ -1192,6 +1192,60 @@ static void test_stations_digi_igate(void)
 #endif
 
 #if CONFIG_APRS_RX
+// Locator (locator.md 3): while it runs, positions go on the group's frequency with its path (NOGATE: never to
+// APRS-IS) and tag, at its interval; nothing is gated to APRS-IS; turned off, APRS is as it was
+static void test_locator(void)
+{
+	reset();
+	aprs_set_test_call("Q1TST");
+	configure(0, false);
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.kiss = true;
+	c.igate = true;
+	aprs_set_cfg(&c, now);
+	aprs_loc_t l = { .on = true, .relay = false, .interval = 0, .group = 7, .freq_hz = 145350000u };
+	aprs_set_loc(&l, now);
+	aprs_loc_t got;
+	aprs_get_loc(&got);
+	CHECK(got.on && got.group == 7 && got.freq_hz == 145350000u && aprs_loc_running());
+	CHECK(wait_start(1, 40000));
+	wait_idle();
+	CHECK(hw.tx_hz == 145350000u);
+	CHECK(nframes == 1 && strstr(frames[0], "Q1TST-7>" APRS_TOCALL ",WIDE1-1,NOGATE:") == frames[0] &&
+	      strstr(frames[0], "LOC:7") != NULL);
+	// the interval: another within 30 s
+	CHECK(wait_start(2, 32000));
+	wait_idle();
+	// heard on the group's frequency: not gated to APRS-IS
+	host_out_has("");
+	rx_line("Q1ABC-9>APZTST,WIDE1-1,NOGATE:=4903.60N/07201.70W>LOC:7");
+	CHECK(!host_out_has("GQ1ABC-9"));
+	aprs_station_t st;
+	CHECK(aprs_station_find("Q1ABC-9", &st) && st.has_pos && aprs_loc_group(st.text, strlen(st.text)) == 7);
+	// the APRS settings weren't touched
+	aprs_get_cfg(&c);
+	CHECK(c.path == APRS_PATH_WIDE1_WIDE2 && aprs_cfg_freq(&c) == APRS_HZ);
+	// a frequency outside the amateur bands isn't taken
+	l.freq_hz = 27185000u;	// CB
+	aprs_set_loc(&l, now);
+	aprs_get_loc(&got);
+	CHECK(got.freq_hz == 0 && !aprs_loc_running());
+	// off: APRS again on its own frequency
+	l.on = false;
+	l.freq_hz = 145350000u;
+	aprs_set_loc(&l, now);
+	CHECK(!aprs_loc_running());
+	nframes = 0;
+	CHECK(aprs_send_now());
+	CHECK(wait_start(hw.starts + 1, 10000));
+	wait_idle();
+	CHECK(hw.tx_hz == APRS_HZ && nframes == 1 && strstr(frames[0], "LOC:") == NULL);
+	c.igate = false;
+	c.kiss = false;
+	aprs_set_cfg(&c, now);
+}
+
 // Message store and forward (aprs.md 9.2), on the configured path: a message heard without its ack is kept, the sender told, and handed to
 // the addressee as a third-party packet once it is heard; its ack goes back to the sender the same way
 static void test_relay(void)
@@ -2352,6 +2406,7 @@ int main(void)
 #if CONFIG_APRS_RX
 	test_stations_digi_igate();
 	test_relay();
+	test_locator();
 	test_rx_stream();
 	test_rx_release_on_retune();
 	test_mute();

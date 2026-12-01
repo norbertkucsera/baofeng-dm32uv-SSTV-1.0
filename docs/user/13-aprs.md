@@ -132,6 +132,35 @@ As soon as it hears the addressee again, it hands the message over, and brings t
 the sender the same way. It keeps up to 8 messages for a day; turning the radio off forgets them. The row shows how
 many it keeps. The stations themselves need nothing special: any APRS radio that takes messages works.
 
+## Locator (group positions, off the internet)
+
+**Tools > Locator** shows the members of your group on a radar around you, and sends your position to them. It is for
+a group outdoors or in an emergency: the positions go only over the air, on a frequency the group picks, and are
+marked so that APRS gateways don't put them on the internet (aprs.fi and other maps won't show them).
+
+Set it up on every radio of the group, the same way (press **#** on the Locator screen):
+
+| Row | What it does |
+|---|---|
+| Locator | On or off. While it is on, it takes over APRS; your APRS settings come back when you turn it off |
+| Frequency | The group's frequency, typed in. Amateur bands only; using it within your band's rules is up to you |
+| Interval | How often your position is sent: 30 s, 1, 2, 5 or 10 min |
+| Group | 1-99. You see only the stations with the same group number |
+| Repeat for the group | Your radio repeats the group's packets once, for members out of each other's reach. Turn it on for a radio up high |
+| Send position now | Sends your position at once |
+
+On the Locator screen:
+
+- The radar shows north at the top. While you move (3 km/h or more), it turns so the way you go is up, and **N**
+  shows where north is. The rings are labeled with their distance; the range grows to fit the farthest member.
+- Below it, up to three members: callsign, distance and direction, and how long ago their position came. A position
+  older than 15 minutes is grey. A member out of range sits on the edge of the radar.
+- **OK** sends your position now.
+
+Your radio hears the group only while your channel is on the group's frequency: the status line says "Tune to" and the
+frequency until it is. The radar needs your own position (a GPS fix) to place the others. The packets are ordinary APRS: anyone listening on the frequency can
+read them, and a gateway that ignores the marking could still forward one.
+
 ## Triggers
 
 Automatic beacons go out at the interval, or with SmartBeaconing by speed and turns. Never more often than every

@@ -71,6 +71,9 @@ extern const ui_scr_def_t ui_fox_screen;	// ui_fox.c
 #if CONFIG_PARROT
 extern const ui_scr_def_t ui_parrot_screen;	// ui_parrot.c
 #endif
+#if CONFIG_LOCATOR
+extern const ui_scr_def_t ui_locator_screen, ui_locator_set_screen;	// ui_locator.c
+#endif
 #if CONFIG_SATELLITE_TLE
 extern const ui_scr_def_t ui_satellite_screen;	// ui_satellite.c
 extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
@@ -6415,7 +6418,7 @@ void ui_crash_tick(uint32_t now_ms)
 
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
 // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_SSTV, T_FOX, T_PARROT, T_COUNT };
+enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_SSTV, T_FOX, T_PARROT, T_LOCATOR, T_COUNT };
 
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
@@ -6426,7 +6429,7 @@ static bool tool_shown(uint16_t i)
 #endif
 	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE) &&
 	       (i != T_SSTV || CONFIG_SSTV) && (i != T_FOX || CONFIG_FOX) &&
-	       (i != T_PARROT || CONFIG_PARROT);
+	       (i != T_PARROT || CONFIG_PARROT) && (i != T_LOCATOR || CONFIG_LOCATOR);
 }
 
 static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
@@ -6474,7 +6477,7 @@ static void tools_item(uint16_t row, ui_item_t *it)
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
 					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
 					 TRX(WORD_SSTV, "SSTV"), TRN(TOOLS_ROW_FOX, "Fox hunt"),
-					 TRN(TOOLS_ROW_PARROT, "Parrot") };
+					 TRN(TOOLS_ROW_PARROT, "Parrot"), TRN(LOC_TITLE, "Locator") };
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
 		return;
@@ -6577,6 +6580,7 @@ static void tools_select(uint16_t row, bool hold)
 	case T_SSTV: ui_push(SCR_SSTV, 0); break;
 	case T_FOX: ui_push(SCR_FOX, 0); break;
 	case T_PARROT: ui_push(SCR_PARROT, 0); break;
+	case T_LOCATOR: ui_push(SCR_LOCATOR, 0); break;
 	default: break;
 	}
 }
@@ -8323,6 +8327,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 #if CONFIG_PARROT
 	[SCR_PARROT] = &ui_parrot_screen,
+#endif
+#if CONFIG_LOCATOR
+	[SCR_LOCATOR] = &ui_locator_screen,
+	[SCR_LOCATOR_SET] = &ui_locator_set_screen,
 #endif
 #if CONFIG_SATELLITE_TLE
 	[SCR_SATELLITE_PASSES] = &ui_satellite_passes_screen,

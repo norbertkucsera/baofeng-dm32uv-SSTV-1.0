@@ -133,6 +133,12 @@ static void apply_cfg(void)
 	b->auto_on = c->tx_on;
 	b->interval_s = c->interval_s;
 	b->smart = c->smart;
+	if (aprs_loc_active()) {
+		// The Locator's own rhythm: a fixed interval, nothing else triggers a position (locator.md 3)
+		b->auto_on = true;
+		b->interval_s = aprs_loc_interval_s(aprs_s.loc.interval);
+		b->smart = false;
+	}
 	b->fast_kmh = 90;
 	b->slow_kmh = 5;
 	b->fast_s = 180;
@@ -140,23 +146,41 @@ static void apply_cfg(void)
 	b->turn_deg = 28;
 	b->turn_slope = 400;
 	b->turn_s = 30;
-	b->distance_m = c->distance_m;
-	b->after_ptt = c->after_ptt;
+	b->distance_m = aprs_loc_active() ? 0u : c->distance_m;
+	b->after_ptt = c->after_ptt && !aprs_loc_active();
 	b->ptt_gap_s = PTT_GAP_S;
 	b->boot = c->boot;
 	b->min_s = AUTO_MIN_S;
 }
 
+#if CONFIG_LOCATOR
 // noinline: inlined, its settings copy stays in reload_cfg's frame under aprs_ax25_identity's own copy and codeplug
 // read, the radio task's deepest path on an FM-only build (docs/dev/stack-check.md)
+static void loc_from_settings(const settings_t *s, aprs_loc_t *l)
+{
+	l->on = (s->loc_flags & SETTINGS_LOC_ON) != 0;
+	l->relay = (s->loc_flags & SETTINGS_LOC_RELAY) != 0;
+	l->interval = s->loc_interval < APRS_LOC_INTERVALS ? s->loc_interval : 1u;
+	l->group = s->loc_group >= 1u && s->loc_group <= APRS_LOC_GROUP_MAX ? s->loc_group : 1u;
+	l->freq_hz = aprs_amateur_hz(s->loc_freq_hz) ? s->loc_freq_hz : 0u;
+}
+#endif
+
 static void __attribute__((noinline)) load_cfg(void)
 {
 	settings_t st;
 	aprs_cfg_t c;
 	settings_read(&st);
 	cfg_from_settings(&st, &c);
+#if CONFIG_LOCATOR
+	aprs_loc_t l;
+	loc_from_settings(&st, &l);
+#endif
 	LOCK();
 	aprs_s.cfg = c;
+#if CONFIG_LOCATOR
+	aprs_s.loc = l;
+#endif
 	apply_cfg();
 	UNLOCK();
 }
@@ -171,7 +195,7 @@ static void reload_cfg(void)
 static uint8_t via_now(void)
 {
 #if CONFIG_APRS_AFSK && CONFIG_APRS_DMR
-	return aprs_s.cfg.via;
+	return aprs_loc_active() ? APRS_VIA_RF : aprs_s.cfg.via;	// the Locator is the group's frequency only
 #elif CONFIG_APRS_DMR
 	return APRS_VIA_DMR;
 #else
@@ -365,6 +389,47 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
 	UNLOCK();
 	aprs_ax25_identity();
 }
+
+#if CONFIG_LOCATOR
+void aprs_get_loc(aprs_loc_t *l)
+{
+	LOCK();
+	*l = aprs_s.loc;
+	UNLOCK();
+}
+
+bool aprs_loc_running(void)
+{
+	LOCK();
+	bool on = aprs_loc_active();
+	UNLOCK();
+	return on;
+}
+
+void aprs_set_loc(const aprs_loc_t *l, uint32_t now_ms)
+{
+	aprs_loc_t v = *l;
+	v.interval = v.interval < APRS_LOC_INTERVALS ? v.interval : 1u;
+	v.group = v.group >= 1u && v.group <= APRS_LOC_GROUP_MAX ? v.group : 1u;
+	v.freq_hz = aprs_amateur_hz(v.freq_hz) ? v.freq_hz : 0u;	// amateur bands only, as the APRS frequency
+	settings_t *s = settings_begin();
+	s->loc_flags = (uint8_t)((v.on ? SETTINGS_LOC_ON : 0u) | (v.relay ? SETTINGS_LOC_RELAY : 0u));
+	s->loc_interval = v.interval;
+	s->loc_group = v.group;
+	s->loc_freq_hz = v.freq_hz;
+	settings_end(now_ms);
+	LOCK();
+	bool was = aprs_loc_active();
+	aprs_s.loc = v;
+	apply_cfg();
+	if (aprs_loc_active() && !was) {
+		aprs_beacon_init(&aprs_s.bc, &aprs_s.bcfg, aprs_s.now);	// turned on: a position at once, then the interval
+	}
+	aprs_changed();
+	UNLOCK();
+	aprs_ax25_identity();	// the RF block (the frequency) and the comment again
+}
+#endif
 
 bool aprs_send_now(void)
 {

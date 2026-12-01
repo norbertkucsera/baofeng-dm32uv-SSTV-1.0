@@ -48,6 +48,21 @@ typedef enum {
 
 typedef enum { APRS_VIA_RF, APRS_VIA_DMR, APRS_VIA_BOTH, APRS_VIA_COUNT } aprs_via_t;
 
+// Locator (docs/spec/locator.md): while on, the engine sends and hears on the group's frequency, with this path (one
+// hop through a group member that repeats, never to APRS-IS), the Locator's interval and the group's tag as the comment
+#define APRS_PATH_LOCATOR	APRS_PATH_COUNT	// not a setting: the path while the Locator runs
+#define APRS_LOC_PATH		"WIDE1-1,NOGATE"
+#define APRS_LOC_INTERVALS	5u
+#define APRS_LOC_GROUP_MAX	99u
+
+typedef struct {
+	bool on;
+	bool relay;		// repeat the group's positions (a fill-in digipeater)
+	uint8_t interval;	// code, aprs_loc_interval_s()
+	uint8_t group;		// 1-99
+	uint32_t freq_hz;	// 0 = not set: the Locator can't run
+} aprs_loc_t;
+
 typedef struct {
 	bool tx_on;		// automatic beacons (manual "send now" works without)
 	uint8_t region;		// aprs_region_t
@@ -218,6 +233,12 @@ void aprs_get_view(aprs_view_t *v);
 void aprs_get_cfg(aprs_cfg_t *c);
 // Settings in effect now and saved (core/settings)
 void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms);
+#if CONFIG_LOCATOR
+// The Locator's settings, and whether it runs now (on, with a frequency)
+void aprs_get_loc(aprs_loc_t *l);
+void aprs_set_loc(const aprs_loc_t *l, uint32_t now_ms);
+bool aprs_loc_running(void);
+#endif
 // "Send now": a position beacon at once (on the configured paths)
 bool aprs_send_now(void);
 // Message options. Position appends a coordinate snapshot to the text; ACK adds a message number and retries.

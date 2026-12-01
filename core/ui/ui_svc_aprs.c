@@ -40,6 +40,18 @@ void ui_svc_aprs_set_cfg(const aprs_cfg_t *c)
 	}
 }
 
+#if CONFIG_LOCATOR
+void ui_svc_aprs_loc(aprs_loc_t *l)
+{
+	aprs_get_loc(l);
+}
+
+void ui_svc_aprs_set_loc(const aprs_loc_t *l)
+{
+	aprs_set_loc(l, hal_millis());
+}
+#endif
+
 bool ui_svc_aprs_send_now(void)
 {
 	return aprs_send_now();

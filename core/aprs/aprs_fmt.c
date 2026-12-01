@@ -778,3 +778,46 @@ uint16_t aprs_bearing_deg(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2
 	uint16_t d = (uint16_t)(b + 0.5f);
 	return d >= 360u ? 0u : d;
 }
+
+// --- Locator ---
+
+size_t aprs_loc_tag(uint8_t group, char *out, size_t cap)
+{
+	if (cap < 7u || group == 0u || group > 99u) {
+		if (cap != 0u) {
+			out[0] = '\0';
+		}
+		return 0;
+	}
+	size_t n = sizeof(APRS_LOC_TAG) - 1u;
+	memcpy(out, APRS_LOC_TAG, n);
+	if (group >= 10u) {
+		out[n++] = (char)('0' + group / 10u);
+	}
+	out[n++] = (char)('0' + group % 10u);
+	out[n] = '\0';
+	return n;
+}
+
+uint8_t aprs_loc_group(const char *text, size_t len)
+{
+	size_t t = sizeof(APRS_LOC_TAG) - 1u;
+	if (len < t + 1u || memcmp(text, APRS_LOC_TAG, t) != 0) {
+		return 0;
+	}
+	unsigned g = 0, digits = 0;
+	while (t < len && digits < 3u && text[t] >= '0' && text[t] <= '9') {
+		g = g * 10u + (unsigned)(text[t++] - '0');
+		digits++;
+	}
+	if (digits == 0u || digits > 2u || g == 0u || (t < len && text[t] >= '0' && text[t] <= '9')) {
+		return 0;
+	}
+	return (uint8_t)g;
+}
+
+uint16_t aprs_loc_interval_s(uint8_t code)
+{
+	static const uint16_t s[] = { 30, 60, 120, 300, 600 };
+	return s[code < sizeof(s) / sizeof(s[0]) ? code : 1u];
+}

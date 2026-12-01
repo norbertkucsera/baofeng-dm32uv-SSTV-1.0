@@ -59,19 +59,26 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
-#if CONFIG_PARROT && !CONFIG_FOX && !CONFIG_SSTV
+#if CONFIG_LOCATOR && !CONFIG_PARROT && !CONFIG_FOX && !CONFIG_SSTV
+	{ "Locator shows as tool 13", "ok 6", "up", "screen=tools shows=13_Locator", 2, false },
+	{ "Locator opens from Tools", "ok 6", "up ok", "screen=locator shows=Locator shows=Off:_#_to_set_up", 3, false },
+	{ "Locator OK before it is set up", "ok 6 up ok", "ok", "screen=locator toast=Turn_the_Locator_on_first_(#)", 2, false },
+	{ "Locator settings on the menu key", "ok 6 up ok", "ctx", "screen=locator-settings shows=Frequency shows=Interval shows=30_s", 4, false },
+	{ "Locator frequency entry opens", "ok 6 up ok ctx", "2", "screen=locator-settings shows=0-9_type", 2, false },
+#endif
+#if CONFIG_PARROT && !CONFIG_FOX && !CONFIG_SSTV && !CONFIG_LOCATOR
 	{ "Parrot shows as tool 12", "ok 6", "up", "screen=tools shows=12_Parrot", 2, false },
 	{ "Parrot opens from Tools", "ok 6", "up ok", "screen=parrot shows=Parrot shows=Parrot_unavailable", 3, false },	// the stand-in has no parrot behind it
 	{ "Parrot turns on with OK", "ok 6 up ok", "ok", "screen=parrot toast=Parrot_on:_it_will_transmit", 2, false },
 	{ "Parrot replay with nothing recorded", "ok 6 up ok", "ctx", "screen=parrot toast=Nothing_to_replay_now", 2, false },
 #endif
-#if CONFIG_FOX && !CONFIG_SSTV && !CONFIG_PARROT
+#if CONFIG_FOX && !CONFIG_SSTV && !CONFIG_PARROT && !CONFIG_LOCATOR
 	{ "Fox hunt shows as tool 11", "ok 6", "up", "screen=tools shows=11_Fox_hunt", 2, false },
 	{ "Fox hunt opens from Tools", "ok 6", "up ok", "screen=fox shows=Fox_hunt", 3, false },
 	{ "Fox hunt tone toggles on OK", "ok 6 up ok", "ok", "screen=fox toast=Tone_on", 2, false },	// the stand-in reports the tone off
 	{ "Fox hunt clears on the menu key", "ok 6 up ok", "ctx", "screen=fox toast=Peak_and_history_cleared", 2, false },
 #endif
-#if CONFIG_SSTV
+#if CONFIG_SSTV && !CONFIG_LOCATOR
 	{ "SSTV shows as tool 10", "ok 6", "up", "screen=tools shows=10_SSTV", 2, false },
 	{ "SSTV menu opens from Tools", "ok 6", "up ok", "screen=sstv shows=Receive shows=Send shows=Settings", 4, false },
 	{ "SSTV Receive opens", "ok 6 up ok", "1", "screen=sstv-receive shows=Mode:_auto", 2, false },

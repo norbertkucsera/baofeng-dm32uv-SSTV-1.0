@@ -108,6 +108,9 @@ with the DMR backend alone.
   channel restored).
 - iGate transmit (IS -> RF) only for messages to stations heard directly in the last 30 minutes (section 9.1).
 
+The Locator ([locator.md](locator.md)) runs this engine on a group's own frequency, with its own path, comment and
+beacon interval, and no gating; its section 3 lists what it replaces while it is on.
+
 ## 4. Frames
 
 ### 4.1 What we send

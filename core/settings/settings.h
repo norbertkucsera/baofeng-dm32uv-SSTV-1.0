@@ -260,6 +260,13 @@ typedef struct {
 	// DMR AES: the end of the MI positions reserved for our overs (dmrAesSeq_t, dmr-voice.md 5.1; appended: an older
 	// record reads 0, no position yet). A restart starts here, past every position sent
 	uint32_t aes_mi_res;
+	// Locator (docs/spec/locator.md; appended: an older record reads it off): positions shared in a group on a
+	// frequency of its own, through the APRS engine
+	uint8_t loc_flags;		// SETTINGS_LOC_*
+	uint8_t loc_interval;		// aprs_loc_interval_s() code: 0 30 s, 1 1 min, 2 2 min, 3 5 min, 4 10 min
+	uint8_t loc_group;		// 1-99 (0: 1)
+	uint8_t loc_reserved;		// 0
+	uint32_t loc_freq_hz;		// the group's frequency, 0 = not set
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
@@ -488,6 +495,8 @@ static inline void settings_set_tones_off(settings_t *s, uint8_t off)
 #define SETTINGS_APRS2_DMR_GPS		0x20u	// our position in DMR voice calls (ETSI GPS Info LC, CONFIG_DMR_GPS)
 #define SETTINGS_APRS2_MUTE		0x40u	// the speaker stays off on the APRS frequency (decoding goes on)
 #define SETTINGS_APRS2_RELAY		0x80u	// message store and forward (aprs.md 9.2)
+#define SETTINGS_LOC_ON			0x01u	// Locator on (locator.md)
+#define SETTINGS_LOC_RELAY		0x02u	// Locator: repeat the group's positions (a fill-in digipeater on its frequency)
 // aprs_misc bit 7: the position service's settings are set (core/position: aprs_lat, aprs_lon, aprs_alt_m,
 // aprs_pos_src, the ambiguity and SETTINGS_APRS2_DMR_GPS). They are also taken when aprs_stored is 1
 #define SETTINGS_APRS_MISC_POSITION	0x80u

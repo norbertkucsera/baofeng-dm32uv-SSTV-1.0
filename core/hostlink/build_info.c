@@ -71,6 +71,9 @@ static const char features[] =
 #if CONFIG_PARROT
 	"PARROT,"
 #endif
+#if CONFIG_LOCATOR
+	"LOCATOR,"
+#endif
 #if CONFIG_APRS
 	"APRS,"
 #endif

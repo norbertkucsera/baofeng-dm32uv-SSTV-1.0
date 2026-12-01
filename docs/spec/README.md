@@ -16,6 +16,7 @@ Past bugs, by subsystem: [gotchas.md](gotchas.md). Contributors read [docs/dev](
 | [radio-features.md](radio-features.md) | Scan, the FM transmit extras (tones, burst, roger beep), beeps, battery and power management |
 | [airband-and-broadcast.md](airband-and-broadcast.md) | Air band AM receive and broadcast FM receive, chosen by the frequency |
 | [aprs.md](aprs.md) | APRS on FM and over DMR |
+| [locator.md](locator.md) | Locator: a group's positions on a radar, over the air on the group's frequency, kept off APRS-IS |
 | [position.md](position.md) | The radio's position: sources, settings, who reads it |
 | [parrot.md](parrot.md) | FM parrot: what is received recorded and sent back on the channel |
 | [fox-hunt.md](fox-hunt.md) | Fox hunting: signal strength meter, history and tone |

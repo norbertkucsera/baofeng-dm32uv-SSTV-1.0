@@ -92,7 +92,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "non impostato"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_parrot.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_locator.c core/ui/ui_menus.c core/ui/ui_parrot.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "No"
@@ -907,7 +907,7 @@ msgctxt "APRS_BODY_SENT"
 msgid "  Sent "
 msgstr "  Inviato "
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_locator.c
 msgctxt "APRS_HINT_TYPING"
 msgid "0-9 type  OK set  Back"
 msgstr "0-9 digita  OK imposta  Indietro"
@@ -917,7 +917,7 @@ msgctxt "HINT_0_9_PICK_BACK"
 msgid "0-9 pick  Back"
 msgstr "0-9 scegli  Indietro"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_locator.c
 msgctxt "APRS_ROW_SEND_NOW"
 msgid "Send position now"
 msgstr "Invia posizione ora"
@@ -927,7 +927,7 @@ msgctxt "APRS_LABEL_BEACONS"
 msgid "Automatic beacons"
 msgstr "Beacon automatici"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_locator.c
 msgctxt "APRS_LABEL_FREQUENCY"
 msgid "Frequency"
 msgstr "Frequenza"
@@ -942,7 +942,7 @@ msgctxt "APRS_LABEL_PATH"
 msgid "Path"
 msgstr "Percorso"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_locator.c
 msgctxt "APRS_LABEL_INTERVAL"
 msgid "Interval"
 msgstr "Intervallo"
@@ -982,7 +982,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA su USB"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_locator.c core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "Sì"
@@ -1322,7 +1322,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
 msgid "Zone for"
 msgstr "Zona per"
 
-#: core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_sstv.c
+#: core/ui/ui_dual.c core/ui/ui_locator.c core/ui/ui_menus.c core/ui/ui_sstv.c
 msgctxt "HINT_OK_PICK_BACK"
 msgid "OK pick  Back"
 msgstr "OK scegli  Indietro"
@@ -1601,6 +1601,81 @@ msgstr "Impostazioni > Posizione"
 msgctxt "GPS_HINT"
 msgid "Up Down page  Back"
 msgstr "Su Giù pagina  Indietro"
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_STATUS_OFF"
+msgid "Off: # to set up"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_STATUS_NO_FREQ"
+msgid "Set the group frequency (#)"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_STATUS_TUNE"
+msgid "Tune to"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_STATUS_NO_FIX"
+msgid "No GPS fix"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_LABEL_GROUP"
+msgid "Group"
+msgstr ""
+
+#: core/ui/ui_locator.c core/ui/ui_menus.c
+msgctxt "LOC_TITLE"
+msgid "Locator"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_EMPTY"
+msgid "No one from the group yet"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_HINT"
+msgid "OK send position  # settings"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_TOAST_SET_UP"
+msgid "Turn the Locator on first (#)"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_TOAST_SENT"
+msgid "Position sent to the group"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_TOAST_NOT_SENT"
+msgid "Can't send now"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_LABEL_RELAY"
+msgid "Repeat for the group"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_VALUE_NOT_SET"
+msgid "Not set"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_TOAST_NEEDS_FREQ"
+msgid "Set the group frequency too"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_TOAST_AMATEUR"
+msgid "Amateur bands only"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "HUB_ROW_LAST_CALLER"
