@@ -265,7 +265,7 @@ typedef struct {
 	uint8_t loc_flags;		// SETTINGS_LOC_*
 	uint8_t loc_interval;		// aprs_loc_interval_s() code: 0 30 s, 1 1 min, 2 2 min, 3 5 min, 4 10 min
 	uint8_t loc_group;		// 1-99 (0: 1)
-	uint8_t loc_reserved;		// 0
+	uint8_t loc_range;		// radar range code: 0 auto, 1-7 100 m to 10 km (aprs_loc_range_m)
 	uint32_t loc_freq_hz;		// the group's frequency, 0 = not set
 } settings_t;
 

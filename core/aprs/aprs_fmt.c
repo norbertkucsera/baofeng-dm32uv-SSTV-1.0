@@ -801,6 +801,18 @@ size_t aprs_loc_tag(uint8_t group, char *out, size_t cap)
 
 uint8_t aprs_loc_group(const char *text, size_t len)
 {
+	// An altitude ("/A=001234", 6 characters with a sign or digits) may come first: a position's builder puts it
+	// before the comment, as the Locator's own did before it left it out
+	if (len >= 9u && memcmp(text, "/A=", 3) == 0) {
+		bool alt = true;
+		for (size_t i = 3; i < 9u; i++) {
+			alt = alt && ((text[i] >= '0' && text[i] <= '9') || (i == 3u && text[i] == '-'));
+		}
+		if (alt) {
+			text += 9;
+			len -= 9u;
+		}
+	}
 	size_t t = sizeof(APRS_LOC_TAG) - 1u;
 	if (len < t + 1u || memcmp(text, APRS_LOC_TAG, t) != 0) {
 		return 0;
@@ -820,4 +832,10 @@ uint16_t aprs_loc_interval_s(uint8_t code)
 {
 	static const uint16_t s[] = { 30, 60, 120, 300, 600 };
 	return s[code < sizeof(s) / sizeof(s[0]) ? code : 1u];
+}
+
+uint32_t aprs_loc_range_m(uint8_t code)
+{
+	static const uint32_t m[] = { 0, 100, 200, 500, 1000, 2000, 5000, 10000 };
+	return m[code < sizeof(m) / sizeof(m[0]) ? code : 0u];
 }

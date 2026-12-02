@@ -48,19 +48,20 @@ typedef enum {
 
 typedef enum { APRS_VIA_RF, APRS_VIA_DMR, APRS_VIA_BOTH, APRS_VIA_COUNT } aprs_via_t;
 
-// Locator (docs/spec/locator.md): while on, the engine sends and hears on the group's frequency, with this path (one
-// hop through a group member that repeats, never to APRS-IS), the Locator's interval and the group's tag as the comment
-#define APRS_PATH_LOCATOR	APRS_PATH_COUNT	// not a setting: the path while the Locator runs
+// Locator (docs/spec/locator.md): while on, its positions go out on the group's frequency, next to APRS, with this
+// path (one hop through a group member that repeats, never to APRS-IS), its interval and the group's tag as the comment
 #define APRS_LOC_PATH		"WIDE1-1,NOGATE"
 #define APRS_LOC_INTERVALS	5u
 #define APRS_LOC_GROUP_MAX	99u
+#define APRS_LOC_RANGES		8u	// radar range codes: 0 auto, then 100 m to 10 km (aprs_loc_range_m)
 
 typedef struct {
 	bool on;
 	bool relay;		// repeat the group's positions (a fill-in digipeater)
 	uint8_t interval;	// code, aprs_loc_interval_s()
 	uint8_t group;		// 1-99
-	uint32_t freq_hz;	// 0 = not set: the Locator can't run
+	uint8_t range;		// the radar's range, code (aprs_loc_range_m): 0 fits the farthest member
+	uint32_t freq_hz;	// 0 = not set: the Locator can't run. Any frequency the radio sends on, apart from APRS's
 } aprs_loc_t;
 
 typedef struct {
@@ -102,6 +103,8 @@ uint32_t aprs_region_hz(uint8_t region);
 const char *aprs_region_name(uint8_t region);
 // In a 2 m, 1.25 m or 70 cm amateur band
 bool aprs_amateur_hz(uint32_t hz);
+// The radio transmits on hz (one of its bands with transmit): the Locator's frequency (locator.md 1)
+bool aprs_tx_hz(uint32_t hz);
 // A plausible amateur callsign (letters and digits, 3-6 characters, a digit after the first character, not N0CALL)
 bool aprs_callsign_ok(const char *call);
 
@@ -147,6 +150,8 @@ typedef struct {
 	char last_msg_from[AX25_CALL_LEN + 4];	// who sent it
 	uint8_t relay_kept;		// messages and acks the relay keeps for stations not reached
 	uint32_t relay_delivered;	// kept ones acknowledged since the start
+	uint32_t dup_ms;		// another radio heard with our callsign and SSID, when (0 = never)
+	uint32_t loc_sent, loc_heard;	// the Locator's positions queued; packets heard with our group's tag
 #endif
 } aprs_view_t;
 
@@ -238,6 +243,8 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms);
 void aprs_get_loc(aprs_loc_t *l);
 void aprs_set_loc(const aprs_loc_t *l, uint32_t now_ms);
 bool aprs_loc_running(void);
+// "Send now" on the Locator screen: its position on its frequency at once; false when it can't go
+bool aprs_loc_send_now(void);
 #endif
 // "Send now": a position beacon at once (on the configured paths)
 bool aprs_send_now(void);
@@ -276,8 +283,9 @@ bool aprs_rf_pending(void);
 bool aprs_can_receive(void);
 // The receive path is running (the receiver must stay awake: no battery saving)
 bool aprs_rx_listening(void);
-// The frequency the receive path decodes on, 0 when receiving is off or the radio can't (radio task)
-uint32_t aprs_rx_freq(void);
+// The receive path decodes on hz: APRS's frequency with receiving on, or the Locator's while it runs; false when the
+// radio can't receive (radio task)
+bool aprs_rx_on(uint32_t hz);
 // Stop the receive path at once (radio task): before tuning away from the APRS frequency (aprs_ax25.c)
 void aprs_rx_release(void);
 // The APRS frequency while its audio is muted (aprs_cfg_t mute), else 0 (radio task)
@@ -311,7 +319,7 @@ static inline uint8_t aprs_tx_power(uint8_t current) { return current; }
 static inline bool aprs_rf_pending(void) { return false; }
 static inline bool aprs_can_receive(void) { return false; }
 static inline bool aprs_rx_listening(void) { return false; }
-static inline uint32_t aprs_rx_freq(void) { return 0u; }
+static inline bool aprs_rx_on(uint32_t hz) { (void)hz; return false; }
 static inline void aprs_rx_release(void) {}
 static inline uint32_t aprs_mute_hz(void) { return 0u; }
 static inline bool aprs_send_status(const char *text) { (void)text; return false; }

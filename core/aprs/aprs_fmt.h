@@ -87,9 +87,11 @@ uint16_t aprs_bearing_deg(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2
 // "LOC:12" for group 12 into out (cap at least 7); its length
 size_t aprs_loc_tag(uint8_t group, char *out, size_t cap);
 // The group a comment starts with ("LOC:12", then the end, a space or anything not a digit), 0 for none
-uint8_t aprs_loc_group(const char *text, size_t len);
+uint8_t aprs_loc_group(const char *text, size_t len);	// the tag at the start, or after a "/A=" altitude
 // The Locator's interval for its setting's code: 30 s, 1, 2, 5, 10 min (an unknown code: 1 min)
 uint16_t aprs_loc_interval_s(uint8_t code);
+// The radar's range for a code: 0 auto (fit the farthest member), then 100, 200, 500 m, 1, 2, 5, 10 km; others auto
+uint32_t aprs_loc_range_m(uint8_t code);
 
 // Base 91 helpers (exposed for the tests)
 void aprs_base91(uint32_t v, uint8_t digits, char *out);

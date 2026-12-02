@@ -49,7 +49,7 @@ void ui_disc(int cx, int cy, int r, color_t c)
 
 uint32_t ui_radar_range_m(uint32_t far_m)
 {
-	static const uint32_t steps[] = { 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000 };
+	static const uint32_t steps[] = { 100, 200, 500, 1000, 2000, 5000, 10000 };	// a group within 10 km
 	uint32_t want = far_m + far_m / 7u;	// about 15 % beyond: the farthest isn't on the rim
 	for (unsigned i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
 		if (steps[i] >= want)

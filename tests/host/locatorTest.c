@@ -29,13 +29,20 @@ int main(void)
 	for (unsigned i = 0; i < sizeof(other) / sizeof(other[0]); i++)
 		CHECK(aprs_loc_group(other[i], strlen(other[i])) == 0, "not a tag: '%s'", other[i]);
 	CHECK(aprs_loc_group("LOC:7 on the ridge", 18) == 7 && aprs_loc_group("LOC:12/", 7) == 12, "a tag then text");
+	// after an altitude, as a position's builder puts it before the comment (the field bug: no member ever shown)
+	CHECK(aprs_loc_group("/A=001234LOC:7", 14) == 7 && aprs_loc_group("/A=-00012LOC:12", 15) == 12, "after altitude");
+	CHECK(aprs_loc_group("/A=0012LOC:7", 12) == 0 && aprs_loc_group("/A=001234 LOC:7", 15) == 0 &&
+	      aprs_loc_group("/A=001234", 9) == 0, "not after anything else");
 	CHECK(aprs_loc_interval_s(0) == 30 && aprs_loc_interval_s(4) == 600 && aprs_loc_interval_s(9) == 60, "intervals");
 
 	// The range: a round step at least 15 % beyond the farthest
 	CHECK(ui_radar_range_m(0) == 100 && ui_radar_range_m(80) == 100 && ui_radar_range_m(90) == 200, "short ranges");
 	CHECK(ui_radar_range_m(900) == 2000 && ui_radar_range_m(4300) == 5000 && ui_radar_range_m(4400) == 10000,
 	      "km ranges");
-	CHECK(ui_radar_range_m(900000) == 500000, "capped at 500 km");
+	CHECK(ui_radar_range_m(9000) == 10000 && ui_radar_range_m(900000) == 10000, "capped at 10 km");
+	// The range setting: auto, then 100 m to 10 km
+	CHECK(aprs_loc_range_m(0) == 0 && aprs_loc_range_m(1) == 100 && aprs_loc_range_m(3) == 500 &&
+	      aprs_loc_range_m(7) == 10000 && aprs_loc_range_m(8) == 0, "range codes");
 
 	// North up: north at the top, east to the right; half the range at half the radius
 	int dx, dy;

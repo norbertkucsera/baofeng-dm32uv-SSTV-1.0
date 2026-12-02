@@ -142,20 +142,26 @@ Set it up on every radio of the group, the same way (press **#** on the Locator 
 
 | Row | What it does |
 |---|---|
-| Locator | On or off. While it is on, it takes over APRS; your APRS settings come back when you turn it off |
-| Frequency | The group's frequency, typed in. Amateur bands only; using it within your band's rules is up to you |
+| Locator | On or off. It runs next to APRS: APRS keeps its own frequency, settings and beacons |
+| Frequency | The group's frequency, typed in. Any frequency the radio transmits on; using it within the band's rules is up to you. It never changes the APRS frequency, which follows your APRS region |
 | Interval | How often your position is sent: 30 s, 1, 2, 5 or 10 min |
 | Group | 1-99. You see only the stations with the same group number |
+| Radar range | Auto (fits the farthest member, up to 10 km), or 100 m, 200 m, 500 m, 1, 2, 5 or 10 km. A member farther than the range sits on the edge of the radar |
 | Repeat for the group | Your radio repeats the group's packets once, for members out of each other's reach. Turn it on for a radio up high |
 | Send position now | Sends your position at once |
 
 On the Locator screen:
 
 - The radar shows north at the top. While you move (3 km/h or more), it turns so the way you go is up, and **N**
-  shows where north is. The rings are labeled with their distance; the range grows to fit the farthest member.
+  shows where north is. The rings are labeled with their distance; on Auto the range grows to fit the farthest member.
 - Below it, up to three members: callsign, distance and direction, and how long ago their position came. A position
   older than 15 minutes is grey. A member out of range sits on the edge of the radar.
 - **OK** sends your position now.
+
+Each radio sends with its own callsign: the radio name (next to the DMR ID) with the APRS SSID, as on the APRS
+page. Two radios with the same callsign and SSID never see each other: the screen says so when it hears one. Give one
+of them another SSID on the APRS page. With no callsign set, nothing is sent: the screen says that too. While nobody
+shows, the line under "No one from the group yet" counts the positions sent and the group's packets heard.
 
 Your radio hears the group only while your channel is on the group's frequency: the status line says "Tune to" and the
 frequency until it is. The radar needs your own position (a GPS fix) to place the others. The packets are ordinary APRS: anyone listening on the frequency can

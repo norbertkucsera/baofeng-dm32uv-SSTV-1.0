@@ -964,6 +964,7 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, loc_flags), 412 },
 		{ offsetof(settings_t, loc_interval), 413 },
 		{ offsetof(settings_t, loc_group), 414 },
+		{ offsetof(settings_t, loc_range), 415 },
 		{ offsetof(settings_t, loc_freq_hz), 416 },
 	};
 	CHECK(sizeof(settings_t) == 420);

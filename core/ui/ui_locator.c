@@ -19,9 +19,11 @@
 #define WEAK __attribute__((weak))
 WEAK void ui_svc_aprs_loc(aprs_loc_t *l) { memset(l, 0, sizeof(*l)); }
 WEAK void ui_svc_aprs_set_loc(const aprs_loc_t *l) { (void)l; }
+WEAK bool ui_svc_aprs_loc_send_now(void) { return false; }
 
 #define COURSE_UP_KMH	3u		// walking or faster: the radar turns with the course
 #define STALE_MS	(15u * 60u * 1000u)	// an older position is drawn dimmed
+#define DUP_MS		(10u * 60u * 1000u)	// another radio with our callsign: said this long after it was heard
 
 static aprs_loc_t loc;
 
@@ -66,6 +68,21 @@ static color_t status_line(sbuf_t *b, const radio_view_t *rv, const ui_position_
 		sb_str(b, TR(LOC_STATUS_NO_FREQ, "Set the group frequency (#)"));
 		return ui_col.warn;
 	}
+	// The callsign is the radio name's (with the APRS SSID): without one nothing goes out, and a radio heard with the
+	// same one is never listed, nor this one on it
+	aprs_view_t av;
+	if (ui_svc_aprs_view(&av)) {
+		if (av.block == APRS_NO_CALL) {
+			sb_str(b, TR(LOC_STATUS_NO_CALL, "No callsign: set the radio name"));
+			return ui_col.warn;
+		}
+		if (av.dup_ms != 0u && ui_st.now_ms - av.dup_ms < DUP_MS) {
+			sb_str(b, TR(LOC_STATUS_DUP_CALL, "Same callsign on another radio:"));
+			sb_chr(b, ' ');
+			sb_str(b, av.call);
+			return ui_col.warn;
+		}
+	}
 	if (rv->ch.rx_hz != loc.freq_hz) {
 		sb_str(b, TR(LOC_STATUS_TUNE, "Tune to"));
 		sb_chr(b, ' ');
@@ -82,18 +99,24 @@ static color_t status_line(sbuf_t *b, const radio_view_t *rv, const ui_position_
 	return ui_col.fg;
 }
 
+// "500 m", "2 km": a ring's or the range setting's distance
+static void dist_text(sbuf_t *b, uint32_t m)
+{
+	if (m >= 1000u) {
+		sb_u32(b, m / 1000u, 1);
+		sb_str(b, " km");
+	} else {
+		sb_u32(b, m, 1);
+		sb_str(b, " m");
+	}
+}
+
 static void ring_label(int x, int y, uint32_t m)
 {
 	char s[12];
 	sbuf_t b;
 	sb_init(&b, s, sizeof s);
-	if (m >= 1000u) {
-		sb_u32(&b, m / 1000u, 1);
-		sb_str(&b, " km");
-	} else {
-		sb_u32(&b, m, 1);
-		sb_str(&b, " m");
-	}
+	dist_text(&b, m);
 	gfx_text(ui_layout.tiny, x, y, s, ui_col.dim);
 }
 
@@ -142,7 +165,8 @@ static void loc_draw(void)
 	int r = side / 2 - 1;
 	if (r >= 16) {
 		int cx = W / 2, cy = y + r + 1;
-		uint32_t range = ui_radar_range_m(far);
+		// the range set (a member beyond it sits on the rim), or one that fits the farthest
+		uint32_t range = loc.range != 0u ? aprs_loc_range_m(loc.range) : ui_radar_range_m(far);
 		bool course_up = me.fix && me.speed_kmh != 0xFFFFu && me.speed_kmh >= COURSE_UP_KMH && me.course != 0xFFFFu;
 		uint16_t up = course_up ? (uint16_t)(me.course % 360u) : 0u;
 		ui_circle(cx, cy, r, ui_col.line);
@@ -201,8 +225,22 @@ static void loc_draw(void)
 		y += sf->h + 1;
 		rows++;
 	}
-	if (shown == 0u && loc.on && loc.freq_hz != 0u)
+	if (shown == 0u && loc.on && loc.freq_hz != 0u) {
 		gfx_text(sf, 0, y, TR(LOC_EMPTY, "No one from the group yet"), ui_col.dim);
+		// what went out and what came in, so a test in the field shows which side fails
+		aprs_view_t av;
+		if (ui_svc_aprs_view(&av) && y + 2 * (sf->h + 1) <= ui_layout.hint_y) {
+			sb_init(&b, s, sizeof s);
+			sb_str(&b, TR(LOC_BODY_SENT, "Sent"));
+			sb_chr(&b, ' ');
+			sb_u32(&b, av.loc_sent, 1);
+			sb_str(&b, TR(LOC_BODY_HEARD, ", heard"));
+			sb_chr(&b, ' ');
+			sb_u32(&b, av.loc_heard, 1);
+			gfx_text_fit(sf, s, W, fit, sizeof fit);
+			gfx_text(sf, 0, y + sf->h + 1, fit, ui_col.dim);
+		}
+	}
 
 	ui_draw_bottom(&ui_st, TR(LOC_HINT, "OK send position  # settings"));
 	ui_draw_banner(&ui_st);
@@ -217,7 +255,7 @@ static bool loc_key(const input_event_t *ev)
 		ui_svc_aprs_loc(&loc);
 		if (!loc.on || loc.freq_hz == 0u)
 			ui_toast(TR(LOC_TOAST_SET_UP, "Turn the Locator on first (#)"));
-		else if (ui_svc_aprs_send_now())
+		else if (ui_svc_aprs_loc_send_now())
 			ui_toast(TR(LOC_TOAST_SENT, "Position sent to the group"));
 		else
 			ui_toast(TR(LOC_TOAST_NOT_SENT, "Can't send now"));
@@ -237,7 +275,7 @@ const ui_scr_def_t ui_locator_screen = {
 
 // --- Settings ---
 
-enum { LS_ON, LS_FREQ, LS_INTERVAL, LS_GROUP, LS_RELAY, LS_SEND, LS_COUNT };
+enum { LS_ON, LS_FREQ, LS_INTERVAL, LS_GROUP, LS_RANGE, LS_RELAY, LS_SEND, LS_COUNT };
 
 // The group's frequency typed on its row, as the APRS page's custom frequency (its own digits)
 static bool freq_typing;
@@ -252,7 +290,8 @@ static uint16_t set_count(void)
 static void set_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t names[LS_COUNT] = { TRN(LOC_TITLE, "Locator"), TRN(APRS_LABEL_FREQUENCY, "Frequency"),
-		TRN(APRS_LABEL_INTERVAL, "Interval"), TRN(LOC_LABEL_GROUP, "Group"), TRN(LOC_LABEL_RELAY, "Repeat for the group"),
+		TRN(APRS_LABEL_INTERVAL, "Interval"), TRN(LOC_LABEL_GROUP, "Group"), TRN(LOC_LABEL_RANGE, "Radar range"),
+		TRN(LOC_LABEL_RELAY, "Repeat for the group"),
 		TRN(APRS_ROW_SEND_NOW, "Send position now") };
 	if (i >= LS_COUNT)
 		return;
@@ -282,6 +321,12 @@ static void set_item(uint16_t i, ui_item_t *it)
 		break;
 	case LS_GROUP:
 		sb_u32(&b, loc.group, 1);
+		break;
+	case LS_RANGE:
+		if (loc.range == 0u)
+			sb_str(&b, TR(VALUE_AUTO, "Auto"));
+		else
+			dist_text(&b, aprs_loc_range_m(loc.range));
 		break;
 	case LS_RELAY:
 		sb_str(&b, loc.relay ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
@@ -313,13 +358,16 @@ static void set_select(uint16_t i, bool hold)
 		loc.group = hold ? (uint8_t)(loc.group > 1u ? loc.group - 1u : APRS_LOC_GROUP_MAX)
 				 : (uint8_t)(loc.group < APRS_LOC_GROUP_MAX ? loc.group + 1u : 1u);
 		break;
+	case LS_RANGE:
+		loc.range = (uint8_t)((loc.range + (hold ? APRS_LOC_RANGES - 1u : 1u)) % APRS_LOC_RANGES);
+		break;
 	case LS_RELAY:
 		loc.relay = !loc.relay;
 		break;
 	case LS_SEND:
 		if (!loc.on || loc.freq_hz == 0u)
 			ui_toast(TR(LOC_TOAST_SET_UP, "Turn the Locator on first (#)"));
-		else if (ui_svc_aprs_send_now())
+		else if (ui_svc_aprs_loc_send_now())
 			ui_toast(TR(LOC_TOAST_SENT, "Position sent to the group"));
 		else
 			ui_toast(TR(LOC_TOAST_NOT_SENT, "Can't send now"));
@@ -350,7 +398,7 @@ static bool set_key(const input_event_t *ev)
 					ui_svc_aprs_set_loc(&loc);
 					ui_svc_aprs_loc(&loc);
 					if (loc.freq_hz != hz)
-						ui_toast(TR(LOC_TOAST_AMATEUR, "Amateur bands only"));
+						ui_toast(TR(LOC_TOAST_NO_TX, "The radio can't send there"));
 					freq_typing = false;
 				}
 			} else {

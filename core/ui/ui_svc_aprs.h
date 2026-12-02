@@ -28,6 +28,8 @@ bool ui_svc_aprs_range(const aprs_station_t *s, uint32_t *m, uint16_t *deg);
 // The Locator's settings (docs/spec/locator.md)
 void ui_svc_aprs_loc(aprs_loc_t *l);
 void ui_svc_aprs_set_loc(const aprs_loc_t *l);
+// The Locator's position at once, on its frequency; false when it can't go now
+bool ui_svc_aprs_loc_send_now(void);
 #endif
 
 #endif

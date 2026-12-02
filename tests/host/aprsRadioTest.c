@@ -1192,53 +1192,88 @@ static void test_stations_digi_igate(void)
 #endif
 
 #if CONFIG_APRS_RX
-// Locator (locator.md 3): while it runs, positions go on the group's frequency with its path (NOGATE: never to
-// APRS-IS) and tag, at its interval; nothing is gated to APRS-IS; turned off, APRS is as it was
+// Locator (locator.md 3): its positions go on the group's frequency with its path (NOGATE: never to APRS-IS) and tag, at
+// its interval, next to APRS, which keeps its frequency, path and beacons; heard on the group's frequency, nothing is
+// gated to APRS-IS; any frequency the radio sends on is taken
 static void test_locator(void)
 {
 	reset();
 	aprs_set_test_call("Q1TST");
-	configure(0, false);
+	configure(0, false);	// APRS: no timed beacons, Send now only
 	aprs_cfg_t c;
 	aprs_get_cfg(&c);
 	c.kiss = true;
 	c.igate = true;
 	aprs_set_cfg(&c, now);
-	aprs_loc_t l = { .on = true, .relay = false, .interval = 0, .group = 7, .freq_hz = 145350000u };
+	aprs_loc_t l = { .on = true, .relay = false, .interval = 0, .group = 7, .range = 3, .freq_hz = 145350000u };
 	aprs_set_loc(&l, now);
 	aprs_loc_t got;
 	aprs_get_loc(&got);
-	CHECK(got.on && got.group == 7 && got.freq_hz == 145350000u && aprs_loc_running());
+	CHECK(got.on && got.group == 7 && got.range == 3 && got.freq_hz == 145350000u && aprs_loc_running());
 	CHECK(wait_start(1, 40000));
 	wait_idle();
 	CHECK(hw.tx_hz == 145350000u);
 	CHECK(nframes == 1 && strstr(frames[0], "Q1TST-7>" APRS_TOCALL ",WIDE1-1,NOGATE:") == frames[0] &&
 	      strstr(frames[0], "LOC:7") != NULL);
-	// the interval: another within 30 s
-	CHECK(wait_start(2, 32000));
+	// APRS keeps its own frequency: the page shows it, and its Send now goes there with its path and no tag
+	aprs_view_t v;
+	aprs_get_view(&v);
+	CHECK(v.freq_hz == APRS_HZ);
+	nframes = 0;
+	CHECK(aprs_send_now());
+	CHECK(wait_start(2, 10000));
 	wait_idle();
-	// heard on the group's frequency: not gated to APRS-IS
+	CHECK(hw.tx_hz == APRS_HZ && nframes == 1 && strstr(frames[0], ",WIDE1-1,WIDE2-1:") != NULL &&
+	      strstr(frames[0], "LOC:") == NULL);
+	// the Locator's interval goes on: another within 30 s, on its frequency; its own Send now too
+	nframes = 0;
+	CHECK(wait_start(3, 32000));
+	wait_idle();
+	CHECK(hw.tx_hz == 145350000u && nframes == 1 && strstr(frames[0], "LOC:7") != NULL);
+	nframes = 0;
+	CHECK(aprs_loc_send_now());
+	CHECK(wait_start(4, 10000));
+	wait_idle();
+	CHECK(hw.tx_hz == 145350000u && nframes == 1 && strstr(frames[0], "LOC:7") != NULL);
+	// heard on the group's frequency: listed, not gated to APRS-IS
 	host_out_has("");
 	rx_line("Q1ABC-9>APZTST,WIDE1-1,NOGATE:=4903.60N/07201.70W>LOC:7");
 	CHECK(!host_out_has("GQ1ABC-9"));
 	aprs_station_t st;
 	CHECK(aprs_station_find("Q1ABC-9", &st) && st.has_pos && aprs_loc_group(st.text, strlen(st.text)) == 7);
+	// a member with an altitude before the tag (a GPS fix: every Locator packet before the fix) is still one
+	rx_line("Q1DEF-7>APZTST,WIDE1-1,NOGATE:=4903.70N/07201.80W>/A=001234LOC:7");
+	CHECK(aprs_station_find("Q1DEF-7", &st) && aprs_loc_group(st.text, strlen(st.text)) == 7);
+	aprs_get_view(&v);
+	CHECK(v.loc_heard == 2 && v.loc_sent == 3);
+	// our own packet digipeated back is ours; heard straight it is another radio with our callsign
+	CHECK(v.dup_ms == 0);
+	rx_line("Q1TST-7>APZTST,Q1DIG*,NOGATE:=4903.60N/07201.70W>LOC:7");
+	aprs_get_view(&v);
+	CHECK(v.dup_ms == 0);
+	rx_line("Q1TST-7>APZTST,WIDE1-1,NOGATE:=4903.90N/07201.90W>LOC:7");
+	aprs_get_view(&v);
+	CHECK(v.dup_ms != 0 && !aprs_station_find("Q1TST-7", &st));
 	// the APRS settings weren't touched
 	aprs_get_cfg(&c);
 	CHECK(c.path == APRS_PATH_WIDE1_WIDE2 && aprs_cfg_freq(&c) == APRS_HZ);
-	// a frequency outside the amateur bands isn't taken
-	l.freq_hz = 27185000u;	// CB
+	// any frequency the radio sends on is taken (446.00625 MHz); one it can't send on isn't
+	l.freq_hz = 446006250u;
+	aprs_set_loc(&l, now);
+	aprs_get_loc(&got);
+	CHECK(got.freq_hz == 446006250u && aprs_loc_running());
+	l.freq_hz = 27185000u;	// CB: not a band of this radio
 	aprs_set_loc(&l, now);
 	aprs_get_loc(&got);
 	CHECK(got.freq_hz == 0 && !aprs_loc_running());
-	// off: APRS again on its own frequency
+	// off: nothing more on the group's frequency, APRS as it was
 	l.on = false;
 	l.freq_hz = 145350000u;
 	aprs_set_loc(&l, now);
-	CHECK(!aprs_loc_running());
+	CHECK(!aprs_loc_running() && !aprs_loc_send_now());
 	nframes = 0;
 	CHECK(aprs_send_now());
-	CHECK(wait_start(hw.starts + 1, 10000));
+	CHECK(wait_start(hw.starts + 1, 70000));	// past Send now's floor
 	wait_idle();
 	CHECK(hw.tx_hz == APRS_HZ && nframes == 1 && strstr(frames[0], "LOC:") == NULL);
 	c.igate = false;

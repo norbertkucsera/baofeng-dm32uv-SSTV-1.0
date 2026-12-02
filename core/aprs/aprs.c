@@ -12,6 +12,7 @@
 
 #define AUTO_MIN_S	30		// hard minimum between automatic beacons
 #define PTT_GAP_S	120		// "after PTT" only when the last beacon is older than this
+#define LOC_RETRY_MS	2000u		// the Locator's position again when the queue was full
 
 static void nolock(void) {}
 void (*aprs_lock_fn)(void) = nolock;
@@ -133,12 +134,6 @@ static void apply_cfg(void)
 	b->auto_on = c->tx_on;
 	b->interval_s = c->interval_s;
 	b->smart = c->smart;
-	if (aprs_loc_active()) {
-		// The Locator's own rhythm: a fixed interval, nothing else triggers a position (locator.md 3)
-		b->auto_on = true;
-		b->interval_s = aprs_loc_interval_s(aprs_s.loc.interval);
-		b->smart = false;
-	}
 	b->fast_kmh = 90;
 	b->slow_kmh = 5;
 	b->fast_s = 180;
@@ -146,8 +141,8 @@ static void apply_cfg(void)
 	b->turn_deg = 28;
 	b->turn_slope = 400;
 	b->turn_s = 30;
-	b->distance_m = aprs_loc_active() ? 0u : c->distance_m;
-	b->after_ptt = c->after_ptt && !aprs_loc_active();
+	b->distance_m = c->distance_m;
+	b->after_ptt = c->after_ptt;
 	b->ptt_gap_s = PTT_GAP_S;
 	b->boot = c->boot;
 	b->min_s = AUTO_MIN_S;
@@ -162,7 +157,8 @@ static void loc_from_settings(const settings_t *s, aprs_loc_t *l)
 	l->relay = (s->loc_flags & SETTINGS_LOC_RELAY) != 0;
 	l->interval = s->loc_interval < APRS_LOC_INTERVALS ? s->loc_interval : 1u;
 	l->group = s->loc_group >= 1u && s->loc_group <= APRS_LOC_GROUP_MAX ? s->loc_group : 1u;
-	l->freq_hz = aprs_amateur_hz(s->loc_freq_hz) ? s->loc_freq_hz : 0u;
+	l->range = s->loc_range < APRS_LOC_RANGES ? s->loc_range : 0u;
+	l->freq_hz = aprs_tx_hz(s->loc_freq_hz) ? s->loc_freq_hz : 0u;
 }
 #endif
 
@@ -180,6 +176,7 @@ static void __attribute__((noinline)) load_cfg(void)
 	aprs_s.cfg = c;
 #if CONFIG_LOCATOR
 	aprs_s.loc = l;
+	aprs_s.loc_next_ms = aprs_s.now;	// running: a position as soon as there is a fix
 #endif
 	apply_cfg();
 	UNLOCK();
@@ -195,7 +192,7 @@ static void reload_cfg(void)
 static uint8_t via_now(void)
 {
 #if CONFIG_APRS_AFSK && CONFIG_APRS_DMR
-	return aprs_loc_active() ? APRS_VIA_RF : aprs_s.cfg.via;	// the Locator is the group's frequency only
+	return aprs_s.cfg.via;
 #elif CONFIG_APRS_DMR
 	return APRS_VIA_DMR;
 #else
@@ -288,6 +285,14 @@ void aprs_tick(const aprs_radio_t *r, uint32_t now_ms)
 	} else if (why == APRS_WHY_MANUAL) {
 		aprs_s.bc.manual = false;
 	}
+#if CONFIG_LOCATOR
+	// The Locator's position on its own frequency, every interval (locator.md 3); a full queue tries again shortly
+	if (aprs_loc_active() && f != NULL && (aprs_s.loc_manual || (int32_t)(now_ms - aprs_s.loc_next_ms) >= 0)) {
+		bool sent = aprs_ax25_loc_beacon(f);
+		aprs_s.loc_manual = false;
+		aprs_s.loc_next_ms = now_ms + (sent ? aprs_loc_interval_s(aprs_s.loc.interval) * 1000u : LOC_RETRY_MS);
+	}
+#endif
 	aprs_ax25_service();
 	// The view
 	aprs_s.v.pos_src = src;
@@ -411,23 +416,36 @@ void aprs_set_loc(const aprs_loc_t *l, uint32_t now_ms)
 	aprs_loc_t v = *l;
 	v.interval = v.interval < APRS_LOC_INTERVALS ? v.interval : 1u;
 	v.group = v.group >= 1u && v.group <= APRS_LOC_GROUP_MAX ? v.group : 1u;
-	v.freq_hz = aprs_amateur_hz(v.freq_hz) ? v.freq_hz : 0u;	// amateur bands only, as the APRS frequency
+	v.range = v.range < APRS_LOC_RANGES ? v.range : 0u;
+	v.freq_hz = aprs_tx_hz(v.freq_hz) ? v.freq_hz : 0u;	// any frequency the radio sends on (locator.md 1)
 	settings_t *s = settings_begin();
 	s->loc_flags = (uint8_t)((v.on ? SETTINGS_LOC_ON : 0u) | (v.relay ? SETTINGS_LOC_RELAY : 0u));
 	s->loc_interval = v.interval;
 	s->loc_group = v.group;
+	s->loc_range = v.range;
 	s->loc_freq_hz = v.freq_hz;
 	settings_end(now_ms);
 	LOCK();
 	bool was = aprs_loc_active();
+	uint32_t hz = aprs_s.loc.freq_hz;
 	aprs_s.loc = v;
-	apply_cfg();
-	if (aprs_loc_active() && !was) {
-		aprs_beacon_init(&aprs_s.bc, &aprs_s.bcfg, aprs_s.now);	// turned on: a position at once, then the interval
+	if (aprs_loc_active() && (!was || v.freq_hz != hz)) {
+		aprs_s.loc_next_ms = aprs_s.now;	// turned on or moved: a position at once, then the interval
 	}
 	aprs_changed();
 	UNLOCK();
-	aprs_ax25_identity();	// the RF block (the frequency) and the comment again
+	aprs_ax25_identity();	// the group's tag again
+}
+
+bool aprs_loc_send_now(void)
+{
+	LOCK();
+	bool ok = aprs_loc_active() && aprs_ax25_loc_can_send();
+	if (ok) {
+		aprs_s.loc_manual = true;
+	}
+	UNLOCK();
+	return ok;
 }
 #endif
 

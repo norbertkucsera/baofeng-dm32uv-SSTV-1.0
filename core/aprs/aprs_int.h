@@ -29,13 +29,16 @@ typedef struct {
 	uint16_t len;
 	uint8_t kind;
 	uint8_t tries;
+	uint32_t hz;		// the frequency it goes out on: APRS's, or the Locator's (locator.md 3)
 	uint8_t data[AX25_FRAME_MAX];
 } qframe_t;
 #endif
 
 typedef struct {
-	aprs_cfg_t cfg;		// the APRS settings (the Locator, while it runs, takes over a few at their use: locator.md 3)
-	aprs_loc_t loc;
+	aprs_cfg_t cfg;		// the APRS settings
+	aprs_loc_t loc;		// the Locator's, apart from them (locator.md 3)
+	uint32_t loc_next_ms;	// the Locator's next position
+	bool loc_manual;	// "send now" on the Locator screen
 	aprs_beacon_cfg_t bcfg;
 	aprs_beacon_t bc;
 	uint32_t now;
@@ -86,6 +89,7 @@ typedef struct {
 	uint16_t rx_peak;
 	uint32_t rx_start_fails, rx_retry_ms;	// starts the board refused; the next try (RX_RETRY_MS later)
 	bool rx_retry_wait;			// the last start was refused: wait for rx_retry_ms
+	bool rx_loc;				// receiving on the Locator's frequency (not APRS's): its rules
 	int16_t rxbuf[160];
 	char gate[AX25_TNC2_MAX + 20];
 #endif
@@ -94,9 +98,8 @@ typedef struct {
 
 extern aprs_state_t aprs_s;
 
-// The Locator runs: on, with a frequency (locator.md 3). Then the engine sends and hears on its frequency, with its
-// path, interval and group tag, digipeats for the group only when it says so, and never gates to APRS-IS. Built without
-// CONFIG_LOCATOR, never: the overlay compiles away
+// The Locator runs: on, with a frequency (locator.md 3). Then its positions go out on its frequency with its own path,
+// interval and group tag, next to APRS, which keeps its own. Built without CONFIG_LOCATOR, never: its code compiles away
 static inline bool aprs_loc_active(void)
 {
 	return CONFIG_LOCATOR && aprs_s.loc.on && aprs_s.loc.freq_hz != 0;
@@ -134,6 +137,13 @@ void aprs_ax25_tick(uint32_t now_ms);
 // A beacon is due (lock held): the packet is built, queued for RF when rf says so and RF isn't blocked, and sent to
 // APRS-IS when that is on. True when it went anywhere
 bool aprs_ax25_beacon(const position_fix_t *f, bool rf);
+#if CONFIG_LOCATOR
+// The Locator's position on its frequency (lock held): false when it can't go now (no call, no frequency the radio
+// sends on, the queue full)
+bool aprs_ax25_loc_beacon(const position_fix_t *f);
+// The Locator could send now (lock held)
+bool aprs_ax25_loc_can_send(void);
+#endif
 // Every tick, lock held, after the beacon triggers: the message waiting for its ack, and this half's view fields
 void aprs_ax25_service(void);
 // "Send now" has somewhere to go on this half (lock held)

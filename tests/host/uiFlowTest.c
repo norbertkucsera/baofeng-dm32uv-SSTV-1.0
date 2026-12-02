@@ -65,6 +65,7 @@ static const flow_t flows[] = {
 	{ "Locator OK before it is set up", "ok 6 up ok", "ok", "screen=locator toast=Turn_the_Locator_on_first_(#)", 2, false },
 	{ "Locator settings on the menu key", "ok 6 up ok", "ctx", "screen=locator-settings shows=Frequency shows=Interval shows=30_s", 4, false },
 	{ "Locator frequency entry opens", "ok 6 up ok ctx", "2", "screen=locator-settings shows=0-9_type", 2, false },
+	{ "Locator radar range row", "ok 6 up ok ctx", "down down down down", "screen=locator-settings shows=Radar_range shows=Auto", 4, false },
 #endif
 #if CONFIG_PARROT && !CONFIG_FOX && !CONFIG_SSTV && !CONFIG_LOCATOR
 	{ "Parrot shows as tool 12", "ok 6", "up", "screen=tools shows=12_Parrot", 2, false },

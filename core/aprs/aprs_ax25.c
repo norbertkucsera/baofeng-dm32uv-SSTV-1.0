@@ -54,37 +54,39 @@ const char *aprs_region_name(uint8_t region)
 
 const char *aprs_path_text(uint8_t path)
 {
-	return path < APRS_PATH_COUNT ? path_texts[path] : path == APRS_PATH_LOCATOR ? APRS_LOC_PATH : "";
+	return path < APRS_PATH_COUNT ? path_texts[path] : "";
 }
 
 // What the engine sends and hears with now: the Locator's while it runs (locator.md 3), else the settings'
-static uint32_t freq_now(void)
+// The APRS frequency, path and APRS-IS setting: the Locator never changes them (locator.md 3)
+static uint32_t aprs_hz(void)
 {
-	return aprs_loc_active() ? aprs_s.loc.freq_hz : aprs_cfg_freq(&aprs_s.cfg);
+	return aprs_cfg_freq(&aprs_s.cfg);
 }
 
-static const char *path_now(void)
+static const char *aprs_path(void)
 {
-	return aprs_path_text(aprs_loc_active() ? APRS_PATH_LOCATOR : aprs_s.cfg.path);
+	return aprs_path_text(aprs_s.cfg.path);
+}
+
+static bool to_is_now(void)
+{
+	return aprs_s.cfg.to_is && aprs_s.cfg.kiss;
 }
 
 #if CONFIG_APRS_RX
-static uint8_t digi_now(void)
+// The Locator's frequency while it runs, else 0 (CONFIG_LOCATOR needs APRS_RX)
+static uint32_t loc_hz(void)
 {
-	return aprs_loc_active() ? (aprs_s.loc.relay ? APRS_DIGI_FILL_IN : APRS_DIGI_OFF) : aprs_s.cfg.digi;
+	return aprs_loc_active() ? aprs_s.loc.freq_hz : 0u;
 }
 
-static bool rx_on_now(void)
+// Packets are decoded on hz: APRS's frequency with receiving on, or the Locator's while it runs
+static bool rx_on_hz(uint32_t hz)
 {
-	return aprs_s.cfg.rx_on || aprs_loc_active();
+	return hz != 0 && ((aprs_s.cfg.rx_on && hz == aprs_hz()) || hz == loc_hz());
 }
 #endif
-
-// Our packets to APRS-IS: never while the Locator runs
-static bool to_is_now(void)
-{
-	return aprs_s.cfg.to_is && aprs_s.cfg.kiss && !aprs_loc_active();
-}
 
 uint32_t aprs_cfg_freq(const aprs_cfg_t *c)
 {
@@ -356,16 +358,22 @@ static bool band_tx(uint32_t hz)
 	return false;
 }
 
-static uint8_t rf_block(void)
+bool aprs_tx_hz(uint32_t hz)
 {
-	uint32_t hz = freq_now();
+	return hz != 0 && band_tx(hz);
+}
+
+// What keeps a packet on hz off the air. amateur: APRS's own frequency is held to the amateur bands; the Locator's
+// can be any the radio sends on (its operator's call: locator.md 1)
+static uint8_t tx_block(uint32_t hz, bool amateur)
+{
 	if (!aprs_s.me_ok) {
 		return APRS_NO_CALL;
 	}
 	if (hz == 0) {
 		return APRS_NO_FREQ;
 	}
-	if (!aprs_amateur_hz(hz) || !band_tx(hz)) {
+	if ((amateur && !aprs_amateur_hz(hz)) || !band_tx(hz)) {
 		return APRS_NOT_AMATEUR;
 	}
 	if (board.afsk == NULL || board.afsk->tx_start == NULL) {
@@ -374,9 +382,27 @@ static uint8_t rf_block(void)
 	return APRS_OK;
 }
 
+static uint8_t rf_block(void)
+{
+	return tx_block(aprs_hz(), true);
+}
 
-// Queue an AX.25 UI frame from us (lock held); path: a comma list or "" / NULL
-static bool queue_frame(uint8_t kind, const char *path, const char *info, size_t n)
+#if CONFIG_LOCATOR
+static uint8_t loc_block(void)
+{
+	return tx_block(loc_hz(), false);
+}
+#endif
+
+// The first queued frame can go out on its frequency (an APRS frame met the amateur check when it was queued)
+static bool head_ok(void)
+{
+	return tx_block(aprs_s.q[0].hz, false) == APRS_OK;
+}
+
+
+// Queue an AX.25 UI frame from us for hz (lock held); path: a comma list or "" / NULL
+static bool queue_frame_on(uint8_t kind, const char *path, const char *info, size_t n, uint32_t hz)
 {
 	if (aprs_s.qn >= QUEUE_LEN || !aprs_s.me_ok) {
 		return false;
@@ -407,13 +433,20 @@ static bool queue_frame(uint8_t kind, const char *path, const char *info, size_t
 	}
 	q->kind = kind;
 	q->tries = 0;
+	q->hz = hz;
 	aprs_s.qn++;
 	aprs_changed();
 	return true;
 }
 
-// Raw frame (digipeated, from the host) into the queue (lock held)
-static bool queue_raw(uint8_t kind, const uint8_t *frame, size_t n)
+// The same on the APRS frequency
+static bool queue_frame(uint8_t kind, const char *path, const char *info, size_t n)
+{
+	return queue_frame_on(kind, path, info, n, aprs_hz());
+}
+
+// Raw frame (digipeated, from the host) into the queue for hz (lock held)
+static bool queue_raw_on(uint8_t kind, const uint8_t *frame, size_t n, uint32_t hz)
 {
 	if (aprs_s.qn >= QUEUE_LEN || n > AX25_FRAME_MAX) {
 		return false;
@@ -423,8 +456,14 @@ static bool queue_raw(uint8_t kind, const uint8_t *frame, size_t n)
 	q->len = (uint16_t)n;
 	q->kind = kind;
 	q->tries = 0;
+	q->hz = hz;
 	aprs_changed();
 	return true;
+}
+
+static bool queue_raw(uint8_t kind, const uint8_t *frame, size_t n)
+{
+	return queue_raw_on(kind, frame, n, aprs_hz());
 }
 
 static void queue_drop(uint8_t count)
@@ -511,7 +550,7 @@ static void own_to_is(const char *info, size_t n)
 
 // --- Beacons (lock held) ---
 
-static size_t build_beacon(const position_fix_t *f)
+static size_t build_beacon(const position_fix_t *f, const char *comment, bool altitude)
 {
 	aprs_report_t r;
 	memset(&r, 0, sizeof(r));
@@ -519,13 +558,13 @@ static size_t build_beacon(const position_fix_t *f)
 	r.pos.lon = f->lon;
 	r.pos.course = f->course == 0xFFFFu ? APRS_COURSE_NONE : (f->course == 0 ? 360u : f->course);
 	r.pos.speed_kn = aprs_kmh_to_kn(f->speed_kmh);
-	r.pos.alt_m = f->alt_m;
+	r.pos.alt_m = altitude ? f->alt_m : APRS_ALT_NONE;
 	r.pos.sym_table = aprs_s.cfg.sym_table;
 	r.pos.sym_code = aprs_s.cfg.sym_code;
 	r.compressed = aprs_s.cfg.compressed;
 	r.messaging = aprs_s.cfg.messaging;
 	r.ambiguity = aprs_s.cfg.compressed ? 0 : position_ambiguity();
-	r.comment = aprs_loc_active() ? aprs_s.loc_tag : aprs_s.comment;	// the group's tag (locator.md 3)
+	r.comment = comment;
 	return aprs_build_position(&r, aprs_s.info, sizeof(aprs_s.info));
 }
 
@@ -539,12 +578,12 @@ static void note_info(size_t n)
 bool aprs_ax25_beacon(const position_fix_t *f, bool rf)
 {
 	bool any = false;
-	size_t n = build_beacon(f);
+	size_t n = build_beacon(f, aprs_s.comment, true);
 	if (n == 0) {
 		return false;
 	}
 	note_info(n);
-	if (rf && aprs_s.block == APRS_OK && queue_frame(K_BEACON, path_now(), aprs_s.info, n)) {
+	if (rf && aprs_s.block == APRS_OK && queue_frame(K_BEACON, aprs_path(), aprs_s.info, n)) {
 		any = true;
 	}
 	if (to_is_now() && aprs_s.me_ok) {
@@ -558,6 +597,28 @@ bool aprs_ax25_can_send(void)
 {
 	return aprs_s.block == APRS_OK || to_is_now();
 }
+
+#if CONFIG_LOCATOR
+// The comment is the group's tag alone, the path keeps it off APRS-IS, and nothing goes to APRS-IS from here
+bool aprs_ax25_loc_beacon(const position_fix_t *f)
+{
+	if (loc_block() != APRS_OK) {
+		return false;
+	}
+	// no altitude: it would come before the tag, where a radio on an earlier firmware doesn't look for it
+	size_t n = build_beacon(f, aprs_s.loc_tag, false);
+	if (n == 0 || !queue_frame_on(K_BEACON, APRS_LOC_PATH, aprs_s.info, n, loc_hz())) {
+		return false;
+	}
+	aprs_s.v.loc_sent++;
+	return true;
+}
+
+bool aprs_ax25_loc_can_send(void)
+{
+	return loc_block() == APRS_OK && aprs_s.qn < QUEUE_LEN;
+}
+#endif
 
 void aprs_ax25_view(aprs_view_t *v)
 {
@@ -630,7 +691,7 @@ static void relay_tick(uint32_t now_ms)
 	size_t n = o.kind == APRS_RELAY_OUT_DELIVER ?
 		aprs_relay_info(&o, me, APRS_TOCALL, aprs_s.info, sizeof(aprs_s.info)) :
 		aprs_build_message(o.to, o.text, NULL, aprs_s.info, sizeof(aprs_s.info));	// a notice: no ack asked
-	if (n != 0 && queue_frame(K_RELAY, path_now(), aprs_s.info, n)) {
+	if (n != 0 && queue_frame(K_RELAY, aprs_path(), aprs_s.info, n)) {
 		aprs_changed();
 	}
 }
@@ -670,7 +731,7 @@ void aprs_ax25_tick(uint32_t now_ms)
 void aprs_ax25_service(void)
 {
 	// This half's view fields first: the returns below leave them set
-	aprs_s.v.freq_hz = freq_now();
+	aprs_s.v.freq_hz = aprs_hz();
 	aprs_s.v.block = aprs_s.block;
 	aprs_s.v.msg_pending = aprs_s.out.active;
 	aprs_s.v.msg_tries = aprs_s.out.tries;
@@ -687,7 +748,7 @@ void aprs_ax25_service(void)
 		return;
 	}
 	size_t n = aprs_build_message(aprs_s.out.to, aprs_s.out.text, aprs_s.out.msgno, aprs_s.info, sizeof(aprs_s.info));
-	if (n != 0 && queue_frame(K_MSG, path_now(), aprs_s.info, n)) {
+	if (n != 0 && queue_frame(K_MSG, aprs_path(), aprs_s.info, n)) {
 		own_to_is(aprs_s.info, n);
 		aprs_s.out.tries++;
 		aprs_s.out.next_ms = aprs_s.now + (MSG_RETRY_MS << (aprs_s.out.tries - 1u));
@@ -888,7 +949,7 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK) {
 		size_t n = aprs_build_ack(from, p->msgno, false, aprs_s.info, sizeof(aprs_s.info));
 		if (n != 0) {
-			queue_frame(K_ACK, path_now(), aprs_s.info, n);
+			queue_frame(K_ACK, aprs_path(), aprs_s.info, n);
 		}
 	}
 }
@@ -926,15 +987,33 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 	aprs_s.v.rx_frames++;
 	host_emit(KISS_CMD_DATA, frame, n);
 	if (aprs_s.me_ok && ax25_addr_equal(&f.src, &aprs_s.me)) {
+		// our own packet, digipeated back; heard straight (no digipeater has used it) it is another radio with our
+		// callsign and SSID, which this radio never lists: said on the Locator screen (locator.md 4)
+		bool back = false;
+		for (uint8_t i = 0; i < f.ndigi; i++) {
+			back = back || f.digi[i].h;
+		}
+		if (!back) {
+			aprs_s.v.dup_ms = now_ms != 0 ? now_ms : 1;
+			aprs_changed();
+		}
 		UNLOCK();
-		return;		// our own packet, digipeated back
+		return;
 	}
 	aprs_parse(&f.dst, f.info, f.info_len, &p);
 	station_update(&f, &p);
-	if (p.type == APRS_T_MESSAGE && aprs_s.me_ok) {
+#if CONFIG_LOCATOR
+	if (aprs_loc_active() && p.has_pos && aprs_loc_group(p.text, p.text_len) == aprs_s.loc.group) {
+		aprs_s.v.loc_heard++;
+	}
+#endif
+	// On the Locator's own frequency only the station list and the group's repeating: messages, the relay, the
+	// iGate and third-party traffic are APRS's, on its frequency (locator.md 3)
+	bool loc = aprs_s.rx_loc;
+	if (p.type == APRS_T_MESSAGE && aprs_s.me_ok && !loc) {
 		message_in(&f, &p);
 	}
-	if (aprs_s.cfg.relay && aprs_s.me_ok) {
+	if (aprs_s.cfg.relay && aprs_s.me_ok && !loc) {
 		// Store and forward (aprs.md 9.2): what is kept for this station goes out, and others' plain messages are
 		// watched for their acks
 		char from[AX25_CALL_LEN + 4], me[AX25_CALL_LEN + 4];
@@ -945,20 +1024,30 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 			aprs_relay_message(&aprs_s.relay, me, from, &p, now_ms);
 		}
 	}
-	if (p.type == APRS_T_THIRD_PARTY && aprs_s.me_ok) {
+	if (p.type == APRS_T_THIRD_PARTY && aprs_s.me_ok && !loc) {
 		third_party_in(&f);
 	}
-	if (aprs_s.cfg.igate && !aprs_loc_active() && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
+	if (aprs_s.cfg.igate && !loc && aprs_s.cfg.kiss && aprs_s.me_ok && CONFIG_APRS_IGATE &&
 	    aprs_igate_rf_to_is(&aprs_s.dedup_gate, &f, &aprs_s.me, now_ms, aprs_s.gate, sizeof(aprs_s.gate)) == APRS_GATE_OK) {
 		host_is_line(aprs_s.gate, strlen(aprs_s.gate));
 		aprs_s.v.igated++;
 	}
-	if (digi_now() != APRS_DIGI_OFF && aprs_s.me_ok && aprs_s.block == APRS_OK) {
+	// The digipeater: APRS's setting on its frequency; on the Locator's, fill-in (WIDE1-1) when Repeat for the group is on
+#if CONFIG_LOCATOR
+	uint8_t digi = loc ? (aprs_s.loc.relay ? APRS_DIGI_FILL_IN : APRS_DIGI_OFF) : aprs_s.cfg.digi;
+	bool can = loc ? loc_block() == APRS_OK : aprs_s.block == APRS_OK;
+	uint32_t hz = loc ? loc_hz() : aprs_hz();
+#else
+	uint8_t digi = aprs_s.cfg.digi;
+	bool can = aprs_s.block == APRS_OK;
+	uint32_t hz = aprs_hz();
+#endif
+	if (digi != APRS_DIGI_OFF && aprs_s.me_ok && can) {
 		ax25_frame_t out;
 		uint8_t buf[AX25_FRAME_MAX];
-		if (aprs_digi(&aprs_s.dedup_digi, &f, &out, &aprs_s.me, digi_now(), now_ms)) {
+		if (aprs_digi(&aprs_s.dedup_digi, &f, &out, &aprs_s.me, digi, now_ms)) {
 			size_t k = ax25_encode(&out, buf, sizeof(buf));
-			if (k != 0 && queue_raw(K_DIGI, buf, k)) {
+			if (k != 0 && queue_raw_on(K_DIGI, buf, k, hz)) {
 				aprs_s.v.digi_sent++;
 			}
 		}
@@ -1020,14 +1109,14 @@ void aprs_rx_release(void)
 	aprs_s.rx_running = false;
 }
 
-uint32_t aprs_rx_freq(void)
+bool aprs_rx_on(uint32_t hz)
 {
-	return rx_on_now() && aprs_can_receive() ? freq_now() : 0u;
+	return rx_on_hz(hz) && aprs_can_receive();
 }
 
 uint32_t aprs_mute_hz(void)
 {
-	return aprs_s.cfg.mute ? freq_now() : 0u;
+	return aprs_s.cfg.mute ? aprs_hz() : 0u;	// APRS's frequency only: the group may talk on the Locator's
 }
 
 // The receive path: on while receiving FM with the setting on (radio task, outside the lock)
@@ -1035,8 +1124,9 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 {
 	const hal_afsk_t *h = board.afsk;
 	bool own = rx_by_board();
-	bool want = rx_on_now() && r->fm_rx && r->rx_hz != 0 && r->rx_hz == freq_now() &&
-		    (own || rx_by_stream());
+	bool want = r->fm_rx && rx_on_hz(r->rx_hz) && (own || rx_by_stream());
+	// the Locator's frequency alone (one APRS also uses keeps APRS's rules: the Locator's path says NOGATE anyway)
+	aprs_s.rx_loc = r->rx_hz == loc_hz() && r->rx_hz != aprs_hz();
 	// The wait only after a refusal: an old rx_retry_ms compared 24.8 days later would read as in the future
 	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
 		aprs_s.rx_peak = 0;
@@ -1100,7 +1190,7 @@ bool aprs_rx_listening(void)
 bool aprs_rf_pending(void)
 {
 	LOCK();
-	bool p = aprs_s.qn > 0 && aprs_s.taken == 0 && aprs_s.block == APRS_OK && (int32_t)(aprs_s.now - aprs_s.rf_next_ms) >= 0;
+	bool p = aprs_s.qn > 0 && aprs_s.taken == 0 && head_ok() && (int32_t)(aprs_s.now - aprs_s.rf_next_ms) >= 0;
 	UNLOCK();
 	return p;
 }
@@ -1109,7 +1199,7 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 {
 	LOCK();
 	aprs_s.now = now_ms;
-	if (aprs_s.qn == 0 || aprs_s.block != APRS_OK || aprs_s.taken != 0) {
+	if (aprs_s.qn == 0 || !head_ok() || aprs_s.taken != 0) {
 		UNLOCK();
 		return false;
 	}
@@ -1122,7 +1212,7 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 		n = 0;
 		// Frames back to back, one flag between them, as many as fit with the tail. A flag leaves the NRZI level as
 		// it found it and resets the stuffing count, so taking the tail's extra flags back off is exact
-		while (ok && n < aprs_s.qn) {
+		while (ok && n < aprs_s.qn && aprs_s.q[n].hz == aprs_s.q[0].hz) {	// one frequency a transmission
 			hdlc_enc_t keep = e;
 			if (!hdlc_enc_frame(&e, aprs_s.q[n].data, aprs_s.q[n].len) || !hdlc_enc_flags(&e, TAIL_FLAGS)) {
 				e = keep;
@@ -1145,7 +1235,7 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 	}
 	hdlc_enc_flags(&e, TAIL_FLAGS - 1u);	// room checked above
 	aprs_s.taken = n;
-	job->hz = freq_now();
+	job->hz = aprs_s.q[0].hz;
 	job->narrow = aprs_s.cfg.narrow;
 	job->level = aprs_s.cfg.level;
 	job->tones = aprs_s.tones;
@@ -1199,7 +1289,7 @@ bool aprs_send_status(const char *text)
 {
 	LOCK();
 	size_t n = aprs_build_status(text, aprs_s.info, sizeof(aprs_s.info));
-	bool ok = n != 0 && aprs_s.block == APRS_OK && queue_frame(K_STATUS, path_now(), aprs_s.info, n);
+	bool ok = n != 0 && aprs_s.block == APRS_OK && queue_frame(K_STATUS, aprs_path(), aprs_s.info, n);
 	if (n != 0) {
 		own_to_is(aprs_s.info, n);
 	}
@@ -1405,7 +1495,7 @@ void aprs_host_is_line(const char *line, size_t n, uint32_t now_ms)
 #if CONFIG_APRS_IGATE
 	LOCK();
 	aprs_s.now = now_ms;
-	if (aprs_s.cfg.igate_tx && !aprs_loc_active() && aprs_s.cfg.kiss && aprs_s.me_ok && aprs_s.block == APRS_OK) {
+	if (aprs_s.cfg.igate_tx && aprs_s.cfg.kiss && aprs_s.me_ok && aprs_s.block == APRS_OK) {
 		aprs_igate_env_t env = { heard_direct, heard_rf, NULL };
 		size_t len;
 		if (aprs_igate_is_to_rf(&aprs_s.dedup_is, line, n, &aprs_s.me, &env, now_ms, aprs_s.info, sizeof(aprs_s.info), &len) &&

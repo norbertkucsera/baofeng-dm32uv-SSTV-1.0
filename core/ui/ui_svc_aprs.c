@@ -50,6 +50,11 @@ void ui_svc_aprs_set_loc(const aprs_loc_t *l)
 {
 	aprs_set_loc(l, hal_millis());
 }
+
+bool ui_svc_aprs_loc_send_now(void)
+{
+	return aprs_loc_send_now();
+}
 #endif
 
 bool ui_svc_aprs_send_now(void)
