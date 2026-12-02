@@ -38,7 +38,22 @@ to the pixel, the board paints the insets when that color changes, and captures 
 `gfx_read_packed`, the debug link's screenshot) give the whole panel. At 160x120i5 a list shows 7 rows, at 160x128 7, at
 240x320i10x5 11, at 128x64 5; the 160 px class shows 5 of them while a wide language is in use, whose lines are 16 px
 high (2.5). The 240 px class keeps 6 px between rows and a separate title row;
-`uiSim --layout` fails a class whose row pitch drops below these. A narrow portrait panel (120x160) keeps the 128 px
+`uiSim --layout` fails a class whose row pitch drops below these.
+
+Home on a tall 240 px class (220 px and wider, 300 px and higher: `ui_layout_t` `margin`, `freq_y`, `chip_box`,
+`meter_y`) fills its height for reading at a glance:
+
+| Part | Rule |
+|---|---|
+| Side margins | 6 px left and right for the body between the status strip and the hints (`gfx_inset`: the viewport narrowed, so the drawing code is the same). The strip and the hints keep the whole width |
+| Frequency row | Under a DMR channel's name, in the medium font with "MHz" and a repeater's offset in the small one. A DMR channel's name doesn't say its frequency; FM shows it on the talk row and the VFO as its large row, so their talk and chips rows move up into it |
+| Chips | Each in a box (its border the text's color, dimmed for plain text), 5 px apart; a temporary change's dot before it. A chip that doesn't fit is left out, as before |
+| Separator | 2 px in the sunlight and high-contrast themes |
+| Last caller | The caller in the medium font, "TG 91 11s ago" under it |
+| Level row | Above the hints, always: S units in the medium font (S9 = -93 dBm, 6 dB a unit, then S9+10 to S9+50; "S-" when unknown) and 14 segments, S1 to S9+50, lit in the RX color; unlit ones in the line color, outlined in the sunlight and high-contrast themes. FM's activity keeps its dBm text without its own bar |
+| Call screen | The same margins and level row; a caller "CALL Name" splits into the call in the large font, in the RX color, and the name in the medium one; the destination in the medium font under a rule |
+
+A narrow portrait panel (120x160) keeps the 128 px
 class's small font (24 characters a line) and takes the 160 px class's channel and talk target fonts. Home's Activity region shows the last caller on two lines
 (name, then "TG 91 11s ago") where it has the rows for them, else one line where the name gives way first; a single
 line ("No calls heard yet") is centered in the region. While a hardware option is pending (`board_hwopt_pending`: one
@@ -650,8 +665,9 @@ The gallery draws a color page (Home with its filled status bar, the Channels li
 `UI_GALLERY_COLORS` names, as `<screen>__<color>.png` right after the page, on color displays only; screens that only
 differ in color (`home_plain`) are left out at 128x64. The list is set in
 `.github/workflows/ui-gallery.yml` (`docs/dev/ci.md`), and `make ui-gallery` reads it from there. Home (filled and plain
-status bar), RX, TX, the Channels list and Settings > Display are also drawn in the light, high-contrast and night
-themes, as `<screen>__light.png`, `<screen>__high_contrast.png` and `<screen>__night.png` (color displays).
+status bar), RX, TX, the Channels list and Settings > Display are also drawn in the light, high-contrast, night,
+sunlight and amber themes, as `<screen>__light.png`, `<screen>__high_contrast.png`, `<screen>__night.png`,
+`<screen>__sunlight.png` and `<screen>__amber.png` (color displays).
 
 
 Geometries: `160x120i5` (160x120 visible, 5 px inset left and right), `160x128` (both 160 px classes render through the 4 bpp frame buffer, as the boards do),
@@ -720,12 +736,17 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
 - Freq trim (Advanced, the last row: Up from the top) is shown only on a radio whose board has `hal_radio_t.ref_trim`
   (`UI_FEAT_REF_TRIM`). The row shows the trim in ppm and opens the Freq Trim page (`freq-trim`, section 2).
 - Voice prompts are dimmed ("Voice prompts aren't built yet: no recorded speech").
-- Theme switches the color palette (dark, light, high contrast, night). Night is four shades of pure red on black
+- Theme switches the color palette. Settings > Display lists them from the brightest surroundings to the darkest:
+  Sunlight, Light, High contrast, Dark, Night (amber), Night (red) (stored by number, `UI_THEME_*`: new ones are
+  appended). Sunlight is black on white with nothing pale: the second text color near black (48), black lines, dark
+  saturated meaning colors and a mid-gray default strip, for a screen washed out by the sun. Night (amber) is Night's
+  rule in four ambers (255/168/0, 184/116/0, 104/64/0, 48/28/0): more readable than red, still easy on dark-adapted
+  eyes. Night is four shades of pure red on black
   (red 255, 176, 112, 56; green and blue 0), for eyes adapted to the dark: the meanings other themes give hues take
   brightness and their word instead (P5). Text, TX, warnings, the focus and the filled strip are the brightest red,
   with black text on them; RX, privacy and secondary text the next; separators and dimmed rows the third; the darkest
   is only a background (the IDLE pill, whose word is the brightest red, and the hint row). Night ignores Highlight
-  color, whose row is dimmed ("Night theme: red only"), and draws the GPS systems in the text color, as a monochrome
+  color, whose row is dimmed ("Night theme: one color only"; the amber one too), and draws the GPS systems in the text color, as a monochrome
   panel does. The boot splash is drawn before the settings are read and keeps its colors in every theme. Highlight
   color (Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink) and Filled status bar
   (Settings > Display, `settings_t.accent`) are for color displays

@@ -804,7 +804,7 @@ msgctxt "APRS_VALUE_BOTH"
 msgid "Both"
 msgstr "两者"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c
+#: core/ui/ui_aprs.c core/ui/ui_locator.c core/ui/ui_menus.c
 msgctxt "VALUE_AUTO"
 msgid "Auto"
 msgstr "自动"
@@ -1615,6 +1615,16 @@ msgid "Set the group frequency (#)"
 msgstr ""
 
 #: core/ui/ui_locator.c
+msgctxt "LOC_STATUS_NO_CALL"
+msgid "No callsign: set the radio name"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_STATUS_DUP_CALL"
+msgid "Same callsign on another radio:"
+msgstr ""
+
+#: core/ui/ui_locator.c
 msgctxt "LOC_STATUS_TUNE"
 msgid "Tune to"
 msgstr ""
@@ -1640,6 +1650,16 @@ msgid "No one from the group yet"
 msgstr ""
 
 #: core/ui/ui_locator.c
+msgctxt "LOC_BODY_SENT"
+msgid "Sent"
+msgstr ""
+
+#: core/ui/ui_locator.c
+msgctxt "LOC_BODY_HEARD"
+msgid ", heard"
+msgstr ""
+
+#: core/ui/ui_locator.c
 msgctxt "LOC_HINT"
 msgid "OK send position  # settings"
 msgstr ""
@@ -1660,6 +1680,11 @@ msgid "Can't send now"
 msgstr ""
 
 #: core/ui/ui_locator.c
+msgctxt "LOC_LABEL_RANGE"
+msgid "Radar range"
+msgstr ""
+
+#: core/ui/ui_locator.c
 msgctxt "LOC_LABEL_RELAY"
 msgid "Repeat for the group"
 msgstr ""
@@ -1675,8 +1700,8 @@ msgid "Set the group frequency too"
 msgstr ""
 
 #: core/ui/ui_locator.c
-msgctxt "LOC_TOAST_AMATEUR"
-msgid "Amateur bands only"
+msgctxt "LOC_TOAST_NO_TX"
+msgid "The radio can't send there"
 msgstr ""
 
 #: core/ui/ui_menus.c
@@ -3760,9 +3785,9 @@ msgid "Never"
 msgstr "从不"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_VALUE_THEME_DARK"
-msgid "Dark"
-msgstr "深色"
+msgctxt "SET_VALUE_THEME_SUNLIGHT"
+msgid "Sunlight"
+msgstr "强光"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_THEME_LIGHT"
@@ -3773,6 +3798,16 @@ msgstr "浅色"
 msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
 msgid "High contrast"
 msgstr "高对比度"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_DARK"
+msgid "Dark"
+msgstr "深色"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_AMBER"
+msgid "Night (amber)"
+msgstr "晚间（琥珀色）"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_THEME_NIGHT"
@@ -4520,9 +4555,9 @@ msgid "Colors are for color screens"
 msgstr "颜色仅用于彩屏"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_WHY_NIGHT_RED_ONLY"
-msgid "Night theme: red only"
-msgstr "晚间主题：仅红色"
+msgctxt "SET_WHY_NIGHT_ONE_COLOR"
+msgid "Night theme: one color only"
+msgstr "晚间主题：仅一种颜色"
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_MIC_GAIN_NOT_IN_BUILD"

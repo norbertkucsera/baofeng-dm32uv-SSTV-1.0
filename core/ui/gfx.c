@@ -20,6 +20,7 @@ static color_t margin, margin_sent;
 static int clip_x0, clip_y0, clip_x1, clip_y1;	// panel coordinates, x1, y1 exclusive
 // The viewport (the board's safe area): every drawing call takes coordinates relative to it
 static int ox, oy, vw, vh;
+static int base_ox, base_vw;	// the viewport without gfx_inset's side margins
 static uint32_t row_hash[GFX_MAX_ROWS];
 static bool all_dirty;
 static int hole_y0, hole_y1;	// frame buffer rows a picture drawn past the buffer owns (gfx_hole): never sent
@@ -174,6 +175,8 @@ bool gfx_init(const hal_display_t *disp)
 	}
 	margin = margin_sent = 0;	// the frame buffer starts as zeros, the palette's entry 0 black
 	insets_dirty = true;
+	base_ox = ox;
+	base_vw = vw;
 	gfx_clip_off();
 #if GFX_INDEXED
 	pal_reset(0);		// the frame buffer starts as zeros
@@ -194,6 +197,15 @@ void gfx_clip(int x, int y, int w, int h)
 	clip_y0 = y < 0 ? oy : oy + y;
 	clip_x1 = x + w > vw ? ox + vw : ox + x + w;
 	clip_y1 = y + h > vh ? oy + vh : oy + y + h;
+}
+
+void gfx_inset(int dx)
+{
+	if (dx < 0 || 2 * dx >= base_vw - 32)
+		dx = 0;
+	ox = base_ox + dx;
+	vw = base_vw - 2 * dx;
+	gfx_clip_off();
 }
 
 void gfx_clip_off(void)
@@ -265,6 +277,7 @@ static void edge_pixel(int x, int y, color_t fg, unsigned a)
 #ifdef GFX_FIT_TRACE
 static void trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const char *s)
 {
+	// in the viewport's coordinates, gfx_inset's included: as gfx_width() and gfx_get_pixel() read them
 	const int clip[4] = { clip_x0 - ox, clip_y0 - oy, clip_x1 - ox, clip_y1 - oy };
 	gfx_draw_trace(kind, x, y, w, h, clip, s);
 }

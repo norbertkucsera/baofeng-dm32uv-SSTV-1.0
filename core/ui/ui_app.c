@@ -2832,6 +2832,7 @@ static void draw_screen(void)
 	}
 #endif
 	const ui_scr_def_t *d = ui_scr[stack[sp].scr];
+	gfx_inset(0);		// whatever the last screen left (Home insets its body)
 	if (d->draw != NULL)
 		d->draw();
 	else

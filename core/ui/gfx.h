@@ -42,6 +42,9 @@ const void *gfx_framebuffer(void);
 // Drawing is clipped to this rectangle (and always to the screen)
 void gfx_clip(int x, int y, int w, int h);
 void gfx_clip_off(void);
+// Side margins: the viewport narrowed by dx on the left and the right (gfx_width() with it), 0 the whole again. Clears
+// the clip. A screen that draws its body inset puts it back before its edges (status strip, hints)
+void gfx_inset(int dx);
 
 void gfx_pixel(int x, int y, color_t c);
 color_t gfx_get_pixel(int x, int y);	// RGB565, or 0 / 1 on a 1 bpp panel

@@ -1403,10 +1403,13 @@ static const flow_t flows_k[] = {
 		{ "11 dual watch: Up/Down on zone, the knob still steps", "ok 7 8 down down ok long:back quick 7 ctx 3 5 ok", "enc+",
 	  "dual=1 azone=0 apos=4", 1, false },
 #if CONFIG_UI_COLOR
-	{ "S theme light (color screens)", "", "ok 7 2 down down ok", "set7=1", 6, false },
+	// The themes in the list's order, brightest surroundings first: from Dark, Night (amber), Night (red), then round
+	{ "S theme amber night after dark (color screens)", "", "ok 7 2 down down ok", "set7=5", 6, false },
 	{ "S highlight color red (the first after Default)", "", "ok 7 2 down down down ok", "set61=1", 7, false },
 	{ "S filled status bar off (on by default)", "", "ok 7 2 down down down down ok", "set62=0", 8, false },
-	{ "S theme night, the last", "", "ok 7 2 down down ok ok ok", "set7=3", 8, false },
+	{ "S theme night, the last", "", "ok 7 2 down down ok ok", "set7=3", 7, false },
+	{ "S theme sunlight, the first", "", "ok 7 2 down down ok ok ok", "set7=4", 8, false },
+	{ "S amber night: one color too", "theme:amber ok 7 2 down down down", "ok", "toast=Night_theme set61=0", 1, false },
 	// Night shows red only: its highlight is its own red, so the row is dimmed and says why
 	{ "S night: the highlight color is red only", "theme:night ok 7 2 down down down", "ok",
 	  "toast=Night_theme set61=0", 1, false },

@@ -162,6 +162,12 @@ typedef struct {
 	int activity_y, activity_h;
 	int hint_y;
 	int row_h;		// list row height
+	// The 240 px class's Home (docs/spec/ui.md 1): side margins for its body, the frequency row of a DMR channel,
+	// the chips in boxes, the signal level row above the hints; 0 / < 0 / false elsewhere
+	int margin;
+	int freq_y;		// < 0: none
+	bool chip_box;
+	int meter_y;		// < 0: none
 } ui_layout_t;
 
 extern ui_layout_t ui_layout;
@@ -188,7 +194,11 @@ typedef struct {
 extern ui_colors_t ui_col;
 // Color theme on color displays (Settings > Display), the values of settings_t.theme. Night is shades of pure red
 // on black, for eyes adapted to the dark: it has no highlight color of its own choosing
-enum { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT, UI_THEME_COUNT };
+// Stored by number (settings): new ones go at the end; Settings > Display lists them in its own order
+enum { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT, UI_THEME_SUNLIGHT, UI_THEME_AMBER,
+	UI_THEME_COUNT };
+// A night theme (red, amber): one hue, brightness for meaning, no highlight color of its own
+bool ui_theme_night(void);
 // After ui_layout_init; a value out of range is the dark theme
 void ui_theme_set(uint8_t theme);
 uint8_t ui_theme_get(void);

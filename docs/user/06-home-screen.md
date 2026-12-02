@@ -20,6 +20,20 @@ is OK.
 | Activity | Idle: the last station heard and how long ago, or "No calls heard yet". A setting the radio needs before it can transmit comes first, in the warning color ("Set: Board revision", or "Restart to apply"), with the hint row saying where to set it. Receiving or transmitting: see below |
 | Hint row | What the nearest keys do now |
 
+On a radio with a 240 px wide screen, Home uses its whole height and leaves a small margin at each side:
+
+| Part | Shows |
+|---|---|
+| Frequency | Under a DMR channel's name, its frequency, and a repeater's offset |
+| Chips | Each in its own box |
+| Last caller | The station in larger letters, the talkgroup and the time under it |
+| Signal row | Always above the hint row: the signal in S units ("S7", "S9+20") and a bar of 14 segments, also while nothing is received |
+
+The call screen there shows the caller's callsign large in green, the name under it, the talkgroup in larger letters
+and the same signal row.
+
+<img src="../ux/screens/240x320i10x5/home_dmr.png" width="200" alt="Home on a 240 px screen"> <img src="../ux/screens/240x320i10x5/rx_group.png" width="200" alt="A call on a 240 px screen">
+
 A field changed for now (a temporary change) is drawn in a highlight color on Home, and the hint row says
 "Back undo  Hold OK save".
 
