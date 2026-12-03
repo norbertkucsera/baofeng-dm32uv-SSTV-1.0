@@ -68,3 +68,25 @@ bool ui_radar_xy(uint32_t dist_m, uint16_t bearing_deg, uint16_t up_deg, uint32_
 	*dy = -(px * ui_isin(a + 90) / 256);
 	return inside;
 }
+
+bool ui_radar_turn(ui_radar_turn_t *t, bool fix, uint16_t speed_kmh, uint16_t course, uint32_t now_ms,
+		   uint16_t *up_deg)
+{
+	bool known = fix && speed_kmh != 0xFFFFu && course != 0xFFFFu;
+	bool fast = known && speed_kmh >= UI_RADAR_UP_KMH;
+	bool slow = !known || speed_kmh < UI_RADAR_DOWN_KMH;
+	if (t->moving ? !slow : !fast) {
+		t->changing = false;			// as it is: a change starts over
+	} else if (!t->changing) {
+		t->changing = true;
+		t->since_ms = now_ms;
+	} else if (now_ms - t->since_ms >= UI_RADAR_TURN_MS) {
+		t->moving = !t->moving;
+		t->changing = false;
+	}
+	if (t->moving && fast) {
+		t->up_deg = (uint16_t)(course % 360u);
+	}
+	*up_deg = t->moving ? t->up_deg : 0u;
+	return t->moving;
+}

@@ -1175,6 +1175,9 @@ void aprs_rx_stats(aprs_rx_stats_t *out)
 	out->fcs_errors = afsk_demod_fcs_errors(&aprs_s.demod);
 	out->aborts = afsk_demod_aborts(&aprs_s.demod);
 	out->start_fails = aprs_s.rx_start_fails;
+	for (int k = 0; k < 2 && k < AFSK_PATHS; k++) {
+		out->flags[k] = aprs_s.demod.path[k].hdlc.flags;
+	}
 }
 #endif
 

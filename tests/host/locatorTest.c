@@ -65,6 +65,26 @@ int main(void)
 	// Beyond the range: on the rim, and said so
 	CHECK(!ui_radar_xy(9000, 0, 0, 2000, 100, &dx, &dy) && dy == -100, "beyond: on the rim");
 
+	// Turning with the course: standing still, a GPS's few km/h and random course keep north up
+	ui_radar_turn_t turn = { 0 };
+	uint16_t up = 1;
+	bool turned = false;
+	for (uint32_t ms = 1000; ms <= 60000; ms += 1000) {
+		uint16_t kmh = (uint16_t)(ms % 3000u == 0 ? 6 : 2);	// a jump over 5 km/h now and then
+		turned = turned || ui_radar_turn(&turn, true, kmh, (uint16_t)(ms / 100u % 360u), ms, &up);
+	}
+	CHECK(!turned && up == 0, "standing still: north up");
+	// Walking east: course up after 4 s, then held through a slow second; back to north up 4 s after stopping
+	CHECK(!ui_radar_turn(&turn, true, 1, 0xFFFFu, 60500, &up), "still");
+	CHECK(!ui_radar_turn(&turn, true, 6, 90, 61000, &up) && !ui_radar_turn(&turn, true, 6, 90, 64000, &up), "not yet");
+	CHECK(ui_radar_turn(&turn, true, 6, 90, 65000, &up) && up == 90, "course up: %u", up);
+	CHECK(ui_radar_turn(&turn, true, 2, 200, 66000, &up) && up == 90, "a slow second keeps the course: %u", up);
+	CHECK(ui_radar_turn(&turn, true, 6, 100, 67000, &up) && up == 100, "follows the course: %u", up);
+	CHECK(ui_radar_turn(&turn, true, 0, 0xFFFFu, 68000, &up) && ui_radar_turn(&turn, true, 0, 0xFFFFu, 71000, &up),
+	      "stopping: still course up for 4 s");
+	CHECK(!ui_radar_turn(&turn, true, 0, 0xFFFFu, 72000, &up) && up == 0, "stopped: north up");
+	CHECK(!ui_radar_turn(&turn, false, 20, 90, 80000, &up), "no fix: north up");
+
 	if (failures) {
 		printf("locatorTest: %d failures\n", failures);
 		return 1;

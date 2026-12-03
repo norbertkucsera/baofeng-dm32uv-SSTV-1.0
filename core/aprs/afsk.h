@@ -43,6 +43,15 @@ typedef void (*afsk_frame_fn)(const uint8_t *frame, size_t n, void *ctx);
 
 #define AFSK_PATHS		2	// the audio as received, and high passed
 
+// A frame's tone decisions kept for a repair when its FCS fails: the tone before it, the frame and the closing flag,
+// up to AFSK_FIX_BITS (a Locator or position packet, not every frame AX.25 allows), and its least sure decisions
+#ifndef AFSK_FIX_BITS
+#define AFSK_FIX_BITS		1280u
+#endif
+#ifndef AFSK_FIX_WEAK
+#define AFSK_FIX_WEAK		4u
+#endif
+
 // One decision path: its correlators, clock and HDLC decoder
 typedef struct {
 	int32_t hp_x[2], hp_y[2];	// the input high pass's two stages (the high passed path)
@@ -50,7 +59,14 @@ typedef struct {
 	int32_t sum[4];
 	uint32_t peak_mark, peak_space;
 	int32_t pll;
+	int32_t pll_adj;		// the clock's frequency correction: the sender's bit rate against our sample clock
 	bool last_mark;
+	bool last_bit;			// the previous bit's tone (decision feedback)
+	uint8_t log[AFSK_FIX_BITS / 8u];	// tone decisions since the last flag, index 0 its last tone
+	uint16_t nlog;			// decisions kept; past AFSK_FIX_BITS the frame isn't repaired
+	uint16_t weak_at[AFSK_FIX_WEAK];	// the least sure decisions' places and margins (of the full swing, Q8)
+	uint16_t weak_q8[AFSK_FIX_WEAK];
+	uint32_t flags_seen, fcs_seen;	// the HDLC decoder's counters at the last bit
 	hdlc_dec_t hdlc;
 } afsk_path_t;
 
@@ -70,7 +86,12 @@ typedef struct {
 	void *ctx;
 	uint32_t samples, bits;		// counters: bits are the received path's
 	uint32_t frames, dups;		// frames delivered, and copies dropped
+	uint32_t repaired;		// frames delivered after one or two of their tone decisions were turned over
 } afsk_demod_t;
+
+// Each path's bit decision (the tone at mid bit) and its HDLC decoder after it. Weak and empty here: the debug link
+// keeps one second of decisions after a preamble, so a field test can compare them with what was sent
+void afsk_bit_tap(uint8_t path, bool mark, const hdlc_dec_t *h);
 
 // False when the rate can't be handled (below 7200 Hz or a correlator over AFSK_WIN_MAX)
 bool afsk_demod_init(afsk_demod_t *d, uint32_t rate, afsk_frame_fn fn, void *ctx);

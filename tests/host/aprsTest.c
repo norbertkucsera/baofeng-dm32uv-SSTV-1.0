@@ -146,6 +146,9 @@ static void test_hdlc(void)
 		}
 	}
 	CHECK(got == n && same, "decode got %zu", got);
+	// the flags counted: the preamble's after its first (whose first bit has no tone before it to compare), the one
+	// closing the frame and the one after it, those two in a row
+	CHECK(d.flags == 5 && d.flag_run == 2, "flags %u, run %u", (unsigned)d.flags, d.flag_run);
 	// a flipped bit fails the FCS
 	hdlc_dec_init(&d);
 	tones[10] ^= 0x10;
@@ -258,6 +261,46 @@ static int afsk_run(uint32_t mod_rate, uint32_t demod_rate, float snr_db, float 
 	return afsk_run_emph(mod_rate, demod_rate, snr_db, tilt, EMPH_NONE, count);
 }
 
+// A Locator-sized frame with `bad` of its tone decisions blurred: those bits carry both tones at once, as a radio's
+// filters leave a lone bit between bits of the other tone (aprs.md 5). Returns the frames decoded of count
+static int afsk_run_blur(int bad, int count, uint32_t *repaired)
+{
+	static uint8_t frame[AX25_FRAME_MAX], tones[1024];
+	static int16_t pcm[60000];
+	size_t n = make_frame("Q1ABC-1>APRDF3,WIDE1-1,NOGATE:=/6`gzT$DN[  CLOC:1", frame, sizeof(frame));
+	hdlc_enc_t e;
+	hdlc_enc_init(&e, tones, sizeof(tones));
+	hdlc_enc_flags(&e, 30);
+	hdlc_enc_frame(&e, frame, n);
+	hdlc_enc_flags(&e, 3);
+	afsk_demod_t d;
+	afsk_demod_init(&d, 8000, on_frame, NULL);
+	frames_found = 0;
+	want_frame = frame;
+	want_len = n;
+	for (int c = 0; c < count; c++) {
+		afsk_mod_t m;
+		afsk_mod_init(&m, 8000);
+		size_t k = afsk_mod(&m, tones, e.nbits, 12000, pcm + 200, sizeof(pcm) / sizeof(pcm[0]) - 200);
+		memset(pcm, 0, 200 * sizeof(pcm[0]));
+		for (int b = 0; b < bad; b++) {
+			// a bit inside the frame, past the preamble and clear of the other blurred ones
+			uint32_t bit = 30u * 8u + 40u + (uint32_t)b * 150u + (uint32_t)((c * 37 + b * 11) % 90);
+			bool mark = hdlc_tone_bit(tones, bit);
+			for (uint32_t i = bit * 8000u / 1200u; i < (bit + 1u) * 8000u / 1200u; i++) {
+				float t = (float)i / 8000.0f;
+				float other = sinf(2.0f * 3.14159265f * (mark ? 2200.0f : 1200.0f) * t);
+				pcm[200 + i] = (int16_t)(0.5f * pcm[200 + i] + 0.5f * 12000.0f * other);
+			}
+		}
+		for (size_t i = 0; i < 200 + k; i++)
+			pcm[i] = (int16_t)(pcm[i] + 300.0f * gauss());
+		afsk_demod(&d, pcm, 200 + k);
+	}
+	*repaired = d.repaired;
+	return frames_found;
+}
+
 static void test_afsk(void)
 {
 	int n = afsk_run(8000, 8000, 40.0f, 0.0f, 20);
@@ -272,6 +315,13 @@ static void test_afsk(void)
 	CHECK(n >= 47, "clock 0.2 %% slow: %d of 50", n);
 	n = afsk_run(8040, 8000, 20.0f, 0.0f, 50);
 	CHECK(n >= 47, "clock 0.5 %% fast: %d of 50", n);
+	// a phase-only clock loop held a steady error of offset / gain: 0.6 % off, no frame decoded (aprs.md 5)
+	n = afsk_run(8080, 8000, 20.0f, 0.0f, 50);
+	CHECK(n >= 47, "clock 1 %% off one way: %d of 50", n);
+	n = afsk_run(7920, 8000, 20.0f, 0.0f, 50);
+	CHECK(n >= 47, "clock 1 %% off the other: %d of 50", n);
+	n = afsk_run_emph(7880, 8000, 20.0f, 0.0f, EMPH_DE, 50);
+	CHECK(n >= 47, "clock 1.5 %% off, de-emphasized: %d of 50", n);
 	n = afsk_run(48000, 48000, 12.0f, 0.5f, 30);
 	CHECK(n >= 28, "48 kHz: %d of 30", n);
 	n = afsk_run(9600, 9600, 15.0f, 0.3f, 30);
@@ -286,7 +336,13 @@ static void test_afsk(void)
 	CHECK(n >= 48, "350 Hz 3 dB under the tones: %d of 50", n);
 	n = afsk_run_emph(8000, 8000, 20.0f, 0.0f, EMPH_DE, 50);
 	CHECK(n >= 47, "350 Hz 3 dB under, de-emphasized: %d of 50", n);
-	lf_db = 0.0f;
+		lf_db = 0.0f;
+	// blurred bits: one or two a frame are turned over where the decisions were least sure, and the FCS takes the result
+	uint32_t fixed;
+	n = afsk_run_blur(1, 30, &fixed);
+	CHECK(n == 30, "one blurred bit a frame: %d of 30 (%u repaired)", n, (unsigned)fixed);
+	n = afsk_run_blur(2, 30, &fixed);
+	CHECK(n >= 29, "two blurred bits a frame: %d of 30 (%u repaired)", n, (unsigned)fixed);
 	afsk_demod_t d;
 	CHECK(!afsk_demod_init(&d, 6000, NULL, NULL), "rate too low");
 }

@@ -45,11 +45,16 @@ typedef struct {
 	uint32_t nbits;
 	uint8_t buf[HDLC_BUF_MAX];
 	uint32_t frames, fcs_errors, aborts;	// counters
+	uint32_t flags;		// flags seen, and how many in a row now (a preamble: the sender's TXDELAY)
+	uint16_t flag_run;
 } hdlc_dec_t;
 
 void hdlc_dec_init(hdlc_dec_t *d);
 // One tone decision. Returns the length of a frame (without its FCS, in d->buf) when a closing flag ends one whose FCS
 // checks, else 0. The frame is valid until the next call
 size_t hdlc_dec_bit(hdlc_dec_t *d, bool mark);
+// A frame between two flags whose FCS failed, as received with its FCS. Weak and empty here: the debug link keeps
+// the last ones, so a field test can compare them with what was sent (docs/spec/aprs.md 13)
+void hdlc_bad_frame(const uint8_t *buf, size_t len);
 
 #endif

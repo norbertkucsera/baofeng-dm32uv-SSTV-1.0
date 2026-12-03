@@ -216,10 +216,11 @@ void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms);
 #if CONFIG_APRS_RX
 // The receive path's diagnostics (debug link): the largest sample since it started (0: only silence, the squelch never
 // opened or no audio arrives), tone decisions, the HDLC decoder's good frames, FCS errors and aborts, and the starts
-// the board's receive path refused
+// the board's receive path refused, and the flags each decision path saw (a preamble it recognizes)
 typedef struct {
 	uint16_t peak;
 	uint32_t bits, frames, fcs_errors, aborts, start_fails;
+	uint32_t flags[2];
 } aprs_rx_stats_t;
 void aprs_rx_stats(aprs_rx_stats_t *out);
 // Received audio (the radio task reads it from the board's receive path or the PCM stream while receiving FM)

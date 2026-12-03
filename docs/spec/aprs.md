@@ -234,7 +234,7 @@ The receive setting and messaging default to on when the radio can receive (`apr
 `CONFIG_APRS_RX` and one of the two paths exists).
 
 The demodulator (`afsk.c`): 8-48 kHz samples, a correlator per tone with hysteresis and a PLL that tightens once a
-flag is seen. Integer arithmetic only: the float version's soft-float square roots and divisions took most of the
+flag is seen and follows the sender's bit rate. Integer arithmetic only: the float version's soft-float square roots and divisions took most of the
 CPU of an HR_C7000 board (no FPU) at 8 kHz.
 
 Two decision paths run side by side on the same samples, each with its own correlators, clock and HDLC decoder: one
@@ -245,6 +245,21 @@ transmitter at a strong level had 320-400 Hz 1-10 dB under the tones in its rece
 the frames with one path; with both, 12 of 12 (measured). The high pass alone costs weak signals (its phase
 shift between the tones moves the tone edges), which is why the received path stays. Both paths together take about
 6 % of that CPU at 8 kHz.
+
+Each path's clock is a second order loop: each tone edge pulls its phase (a quarter of the error on the preamble, a
+twelfth in a frame) and its rate (error / 2^7 a sample, within 2.5 %). With the phase loop alone a steady clock
+offset left a steady error of offset / gain: a radio on an HR_C7000 board hearing packets 0.6 % off sampled every bit 0.4 bit
+late and decoded none (measured, its bit decisions captured over the debug link, `aprs_rx` in
+[debuglink.md](debuglink.md) 3).
+
+Radios' audio filters drag a lone bit's tone toward its neighbors': in packets from an HR_C7000 board heard through another
+radio, a single 1200 Hz bit between 2200 Hz ones read about 1970 Hz, and every wrong bit (8-11 of 513 a packet) was
+such a lone bit (measured). Two measures, both in `afsk.c`:
+
+| Measure | What it does | On those packets |
+|---|---|---|
+| Decision feedback (received path only) | At the bit's sampling, the bar for the tone that differs from the previous bit's is lowered by 24/256 of the full swing | Wrong bits 8-11 down to 1-3 a packet. On the high passed path it cost noisy synthetic frames, so that path decides without it |
+| FCS repair | Each path keeps a frame's tone decisions (up to 1280, a position packet) and its four least sure ones. When the FCS fails it turns over each of them, then each pair, and takes a result whose FCS checks and whose shape is a UI frame (addresses, control 0x03, PID 0xF0) | 3 of 4 packets decoded, 2 of them repaired; none before (`afsk_demod_t.repaired`) |
 
 Host sweep (`aprsTest --sweep`, frames decoded of 100, noise over the full band):
 

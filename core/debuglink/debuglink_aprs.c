@@ -15,6 +15,107 @@
 #include "board.h"
 #include "aprs/aprs_beacon.h"
 
+#if CONFIG_APRS_RX
+#include "aprs/hdlc.h"
+
+// The last frames with a bad FCS (both demodulator paths report one), for the view: a field test compares them with
+// what was sent to see whether bits flip (noise, level) or slip (audio lost)
+#define BAD_KEEP	1u
+#define BAD_BYTES	64u
+static struct {
+	uint8_t len;		// bytes kept (the frame may be longer)
+	uint16_t full;		// the frame's length
+	uint8_t b[BAD_BYTES];
+} bad[BAD_KEEP];
+static uint32_t bad_count;
+
+void hdlc_bad_frame(const uint8_t *buf, size_t len)
+{
+	uint32_t i = bad_count % BAD_KEEP;
+	bad[i].len = (uint8_t)(len < BAD_BYTES ? len : BAD_BYTES);
+	bad[i].full = (uint16_t)len;
+	memcpy(bad[i].b, buf, bad[i].len);
+	bad_count++;
+}
+
+// Each path's bit decisions around a packet: a ring that runs from a preamble (8 flags in a row) until TAP_AFTER
+// decisions after the data begins, then holds still until the next preamble. A field test compares it with what
+// was sent: bits that flip (level, tones) or a stream that isn't the packet at all (the wrong audio)
+#include "aprs/afsk.h"
+#define TAP_BITS	960u
+#define TAP_AFTER	800u
+static struct tap_s {
+	uint8_t b[TAP_BITS / 8u];
+	uint16_t pos;		// the next decision's place: the oldest kept
+	uint16_t left;		// decisions still to keep once the data began, 0 not yet
+	uint16_t run;		// the preamble's flags in a row
+	uint32_t count;		// captures held
+	bool on;
+} tap[AFSK_PATHS];
+
+void afsk_bit_tap(uint8_t path, bool mark, const hdlc_dec_t *h)
+{
+	if (path >= AFSK_PATHS)
+		return;
+	struct tap_s *c = &tap[path];
+	if (!c->on) {
+		if (h->flag_run < 8u)
+			return;
+		c->on = true;
+		c->left = 0;
+	}
+	if (h->flag_run >= 8u)
+		c->run = h->flag_run;
+	if (mark)
+		c->b[c->pos / 8u] |= (uint8_t)(1u << (c->pos % 8u));
+	else
+		c->b[c->pos / 8u] &= (uint8_t)~(1u << (c->pos % 8u));
+	c->pos = (uint16_t)((c->pos + 1u) % TAP_BITS);
+	if (c->left == 0u && h->in_frame && h->nbits >= 16u)
+		c->left = TAP_AFTER;
+	else if (c->left != 0u && --c->left == 0u) {
+		c->on = false;
+		c->count++;
+	}
+}
+
+static void view_tap(dl_text_t *t)
+{
+	for (uint8_t p = 0; p < AFSK_PATHS; p++) {
+		const struct tap_s *c = &tap[p];
+		dl_text(t, "aprs.tap%u_count=%u\naprs.tap%u_run=%u\n", p, (unsigned)c->count, p, c->run);
+		if (c->count == 0u)
+			continue;
+		// the held decisions from the oldest, as hex in lines of 40 bytes (each byte's first decision in bit 0)
+		for (uint16_t k = 0; k < TAP_BITS / 8u; k++) {
+			if (k % 40u == 0u)
+				dl_text(t, "aprs.tap%u_%03u=", p, k);
+			uint8_t v = 0;
+			for (uint8_t j = 0; j < 8u; j++) {
+				uint16_t i = (uint16_t)((c->pos + k * 8u + j) % TAP_BITS);
+				v |= (uint8_t)(((c->b[i / 8u] >> (i % 8u)) & 1u) << j);
+			}
+			dl_text(t, "%02x", v);
+			if (k % 40u == 39u || k + 1u == TAP_BITS / 8u)
+				dl_text(t, "\n");
+		}
+	}
+}
+
+static void view_bad(dl_text_t *t)
+{
+	dl_text(t, "aprs.rx_bad_frames=%u\n", (unsigned)bad_count);
+	for (uint32_t k = 0; k < BAD_KEEP && k < bad_count; k++) {
+		uint32_t i = (bad_count - 1u - k) % BAD_KEEP;	// the newest first
+		dl_text(t, "aprs.rx_bad%u_len=%u\naprs.rx_bad%u=", (unsigned)k, bad[i].full, (unsigned)k);
+		for (uint8_t j = 0; j < bad[i].len; j++) {
+			dl_text(t, "%02x", bad[i].b[j]);
+		}
+		dl_text(t, "\n");
+	}
+}
+#endif
+
 static const char *word(uint8_t v, const char *const *names, uint8_t n)
 {
 	return v < n ? names[v] : "?";
@@ -52,6 +153,20 @@ void debuglink_view_aprs(uint8_t part, dl_text_t *t)
 		view_settings(t);
 		return;
 	}
+#if CONFIG_APRS_RX
+	if (part == 2) {	// its own section: the bits fill most of a reply
+		aprs_rx_stats_t rs;
+		aprs_rx_stats(&rs);
+		dl_text(t, "aprs.rx_flags0=%u\naprs.rx_flags1=%u\n", (unsigned)rs.flags[0], (unsigned)rs.flags[1]);
+		view_bad(t);
+		view_tap(t);
+		return;
+	}
+#else
+	if (part == 2) {
+		return;
+	}
+#endif
 	aprs_get_view(&v);
 	dl_text(t, "aprs.built=1\naprs.afsk_built=%u\naprs.dmr_built=%u\naprs.rx_built=%u\naprs.igate_built=%u\n",
 		CONFIG_APRS_AFSK, CONFIG_APRS_DMR, CONFIG_APRS_RX, CONFIG_APRS_IGATE);

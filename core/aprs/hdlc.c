@@ -4,6 +4,12 @@
 #include <string.h>
 #include "aprs/hdlc.h"
 
+__attribute__((weak)) void hdlc_bad_frame(const uint8_t *buf, size_t len)
+{
+	(void)buf;
+	(void)len;
+}
+
 void hdlc_enc_init(hdlc_enc_t *e, uint8_t *buf, size_t bytes)
 {
 	e->buf = buf;
@@ -127,6 +133,8 @@ size_t hdlc_dec_bit(hdlc_dec_t *d, bool mark)
 		return 0;
 	}
 	if (d->ones == 6) {			// 0111111 0: a flag
+		d->flags++;
+		d->flag_run = d->in_frame && d->nbits == 7u ? (uint16_t)(d->flag_run < 0xFFFFu ? d->flag_run + 1u : d->flag_run) : 1u;
 		if (d->in_frame && d->nbits >= 7u) {
 			uint32_t n = d->nbits - 7u;	// the flag's first seven bits went in
 			if ((n & 7u) == 0 && n / 8u >= HDLC_FRAME_MIN) {
@@ -137,6 +145,7 @@ size_t hdlc_dec_bit(hdlc_dec_t *d, bool mark)
 					out = len - 2u;
 				} else {
 					d->fcs_errors++;
+					hdlc_bad_frame(d->buf, len);
 				}
 			}
 		}

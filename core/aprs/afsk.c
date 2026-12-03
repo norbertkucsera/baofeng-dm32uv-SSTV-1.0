@@ -3,6 +3,14 @@
 // Bell 202 AFSK on PCM (afsk.h)
 #include <string.h>
 #include "aprs/afsk.h"
+#include "aprs/ax25.h"
+
+__attribute__((weak)) void afsk_bit_tap(uint8_t path, bool mark, const hdlc_dec_t *h)
+{
+	(void)path;
+	(void)mark;
+	(void)h;
+}
 
 // sin(2 pi i / 256) x 32767
 static const int16_t sine[256] = {
@@ -77,6 +85,26 @@ size_t afsk_mod_twist(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16
 #ifndef AFSK_PLL_SEARCH
 #define AFSK_PLL_SEARCH		3
 #endif
+// Decision feedback at the bit's sampling: a radio's audio filters drag a lone bit's tone toward its neighbors' (a
+// single 1200 Hz bit between 2200 Hz ones read about 1970 Hz), so the bar for the tone that differs from the last bit
+// is lowered by this much of the full swing, in Q8. On an HR_C7000 radio's packets heard through another it cut the
+// wrong bits from 8-11 to 1-3 a packet (aprs.md 5)
+#ifndef AFSK_DFE_Q8
+#define AFSK_DFE_Q8		24
+#endif
+#ifndef AFSK_DFE_PATH
+#define AFSK_DFE_PATH		0
+#endif
+// The clock's frequency loop: each edge's phase error moves the bit rate by error / 2^AFSK_PLL_FREQ_SHIFT, within
+// AFSK_PLL_FREQ_PPM of nominal. A phase loop alone leaves a steady error of offset / gain: a sender (or a receiver's
+// audio clock) 0.6 % fast put the locked loop (1/12 a edge, an edge every 6 bits at worst) 0.4 bit late, and on a
+// radio no frame decoded at all (aprs.md 5). Sound cards and radios differ by up to about 1 %
+#ifndef AFSK_PLL_FREQ_SHIFT
+#define AFSK_PLL_FREQ_SHIFT	7
+#endif
+#ifndef AFSK_PLL_FREQ_PPM
+#define AFSK_PLL_FREQ_PPM	25000
+#endif
 #define MIX_SHIFT		8	// sample x sine (Q15) >> 8: one bit's sum of 48 stays within int32
 
 bool afsk_demod_init(afsk_demod_t *d, uint32_t rate, afsk_frame_fn fn, void *ctx)
@@ -141,6 +169,111 @@ static void deliver(afsk_demod_t *d, const hdlc_dec_t *h, size_t n)
 	}
 }
 
+// --- Repair: a frame whose FCS failed, tried again with its least sure tone decisions turned over ---
+
+static bool log_tone(const afsk_path_t *p, uint16_t i)
+{
+	return (p->log[i / 8u] >> (i % 8u)) & 1u;
+}
+
+// The frame in log[0..n) (its last 8 decisions the closing flag) with the decisions at a and b turned over (a or b
+// 0xFFFF: none), into h->buf: true when it is whole bytes, at least the AX.25 minimum and its FCS checks
+static bool fix_try(const afsk_path_t *p, uint16_t n, uint16_t a, uint16_t b, hdlc_dec_t *h, size_t *len)
+{
+	bool prev = log_tone(p, 0);
+	uint32_t nbits = 0;
+	uint8_t ones = 0;
+	for (uint16_t i = 1; i + 8u < n; i++) {
+		bool t = log_tone(p, i) ^ (i == a) ^ (i == b);
+		bool bit = t == prev;	// NRZI: no change = 1
+		prev = t;
+		if (ones == 5u) {	// a stuffed 0 goes; a 1 here would be a flag or an abort
+			ones = 0;
+			if (bit)
+				return false;
+			continue;
+		}
+		ones = bit ? (uint8_t)(ones + 1u) : 0u;
+		if (nbits / 8u >= HDLC_BUF_MAX)
+			return false;
+		if ((nbits & 7u) == 0u)
+			h->buf[nbits / 8u] = 0;
+		if (bit)
+			h->buf[nbits / 8u] |= (uint8_t)(1u << (nbits & 7u));
+		nbits++;
+	}
+	if ((nbits & 7u) != 0u || nbits / 8u < HDLC_FRAME_MIN)
+		return false;
+	size_t k = nbits / 8u;
+	if (ax25_fcs(h->buf, k - 2u) != (uint16_t)(h->buf[k - 2u] | (h->buf[k - 1u] << 8)))
+		return false;
+	// and a UI frame's shape: addresses ending on a byte with bit 0 set at a multiple of 7, then control and PID, so
+	// a frame of noise that happens to check is not taken
+	size_t e = 6;
+	while (e < k - 4u && !(h->buf[e] & 1u))
+		e += 7u;
+	if (e + 3u > k - 2u || h->buf[e + 1u] != AX25_CONTROL_UI || h->buf[e + 2u] != AX25_PID_NONE)
+		return false;
+	*len = k - 2u;
+	return true;
+}
+
+static bool fix_frame(afsk_path_t *p, size_t *len)
+{
+	uint16_t n = p->nlog;
+	if (n > AFSK_FIX_BITS || n < 9u)
+		return false;
+	uint16_t w[AFSK_FIX_WEAK];
+	uint8_t nw = 0;
+	for (uint8_t k = 0; k < AFSK_FIX_WEAK; k++) {
+		if (p->weak_at[k] != 0u && p->weak_at[k] + 8u < n)
+			w[nw++] = p->weak_at[k];
+	}
+	for (uint8_t i = 0; i < nw; i++) {
+		if (fix_try(p, n, w[i], 0xFFFFu, &p->hdlc, len))
+			return true;
+	}
+	for (uint8_t i = 0; i < nw; i++) {
+		for (uint8_t j = (uint8_t)(i + 1u); j < nw; j++) {
+			if (fix_try(p, n, w[i], w[j], &p->hdlc, len))
+				return true;
+		}
+	}
+	return false;
+}
+
+// A flag: the log starts again from its last tone (the next frame's NRZI reference)
+static void log_restart(afsk_path_t *p, bool tone)
+{
+	p->log[0] = tone ? 1u : 0u;
+	p->nlog = 1;
+	for (uint8_t k = 0; k < AFSK_FIX_WEAK; k++)
+		p->weak_at[k] = 0;
+}
+
+// One bit's tone into the log, with how sure it was
+static void log_bit(afsk_path_t *p, bool tone, uint16_t q8)
+{
+	if (p->nlog < AFSK_FIX_BITS) {
+		if (tone)
+			p->log[p->nlog / 8u] |= (uint8_t)(1u << (p->nlog % 8u));
+		else
+			p->log[p->nlog / 8u] &= (uint8_t)~(1u << (p->nlog % 8u));
+		if (p->nlog != 0u) {	// the reference tone is never turned over
+			uint8_t worst = 0;
+			for (uint8_t k = 1; k < AFSK_FIX_WEAK; k++) {
+				if (p->weak_at[k] == 0u || (p->weak_at[worst] != 0u && p->weak_q8[k] > p->weak_q8[worst]))
+					worst = k;
+			}
+			if (p->weak_at[worst] == 0u || q8 < p->weak_q8[worst]) {
+				p->weak_at[worst] = p->nlog;
+				p->weak_q8[worst] = q8;
+			}
+		}
+	}
+	p->nlog = p->nlog < 0xFFFFu ? (uint16_t)(p->nlog + 1u) : p->nlog;
+}
+
 static void path_sample(afsk_demod_t *d, afsk_path_t *p, int32_t x, int32_t cm, int32_t sm, int32_t cs, int32_t ss)
 {
 	int32_t v[4];
@@ -166,19 +299,44 @@ static void path_sample(afsk_demod_t *d, afsk_path_t *p, int32_t x, int32_t cm, 
 	// Clock recovery: the PLL counter wraps from +2^31 to -2^31 once a bit, which is where the bit is sampled (mid
 	// bit); a tone change should come at 0, so each one pulls the counter a quarter of the way there
 	int32_t prev = p->pll;
-	p->pll = (int32_t)((uint32_t)p->pll + (uint32_t)d->pll_step);
+	p->pll = (int32_t)((uint32_t)p->pll + (uint32_t)(d->pll_step + p->pll_adj));
 	if (prev > 0 && p->pll < 0) {
 		if (p == &d->path[0]) {
 			d->bits++;
 		}
-		size_t n = hdlc_dec_bit(&p->hdlc, mark);
+		int64_t unit = (int64_t)(((uint64_t)pm * (uint64_t)ps) >> 8);	// 1/256 of the full swing
+		// on one path only: without the radio's smearing it costs noisy frames, and the other path keeps those
+		int64_t q = p == &d->path[AFSK_DFE_PATH] ? AFSK_DFE_Q8 : 0;
+		int64_t thr = p->last_bit ? unit * q : -unit * q;
+		bool bit = diff > thr;
+		p->last_bit = bit;
+		int64_t m = (diff > thr ? diff - thr : thr - diff) / (unit > 0 ? unit : 1);
+		uint32_t fcs_before = p->hdlc.fcs_errors;
+		size_t n = hdlc_dec_bit(&p->hdlc, bit);
+		log_bit(p, bit, (uint16_t)(m > 0xFFFF ? 0xFFFF : m));
+		afsk_bit_tap((uint8_t)(p - d->path), bit, &p->hdlc);
 		if (n != 0) {
 			deliver(d, &p->hdlc, n);
+		} else if (p->hdlc.fcs_errors != fcs_before) {
+			size_t len;
+			if (fix_frame(p, &len)) {
+				d->repaired++;
+				deliver(d, &p->hdlc, len);
+			}
+		}
+		if (p->hdlc.flags != p->flags_seen) {
+			log_restart(p, bit);
+			p->flags_seen = p->hdlc.flags;
 		}
 	}
 	if (mark != p->last_mark) {
 		// fast pull in on the preamble, gentle inside a frame where one noisy edge must not move the clock far
-		p->pll -= p->hdlc.nbits > 16u ? p->pll / AFSK_PLL_LOCKED : p->pll / AFSK_PLL_SEARCH;
+		int32_t err = p->pll;
+		p->pll -= p->hdlc.nbits > 16u ? err / AFSK_PLL_LOCKED : err / AFSK_PLL_SEARCH;
+		// and the rate: an edge early (err < 0) means the sender runs fast
+		int32_t lim = (int32_t)(((int64_t)d->pll_step * AFSK_PLL_FREQ_PPM) / 1000000);
+		int32_t adj = p->pll_adj - (err >> AFSK_PLL_FREQ_SHIFT) / (int32_t)d->win;
+		p->pll_adj = adj > lim ? lim : adj < -lim ? -lim : adj;
 		p->last_mark = mark;
 	}
 }

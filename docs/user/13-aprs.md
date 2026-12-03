@@ -152,7 +152,7 @@ Set it up on every radio of the group, the same way (press **#** on the Locator 
 
 On the Locator screen:
 
-- The radar shows north at the top. While you move (3 km/h or more), it turns so the way you go is up, and **N**
+- The radar shows north at the top. While you walk or drive (5 km/h or more for a few seconds), it turns so the way you go is up, and **N**
   shows where north is. The rings are labeled with their distance; on Auto the range grows to fit the farthest member.
 - Below it, up to three members: callsign, distance and direction, and how long ago their position came. A position
   older than 15 minutes is grey. A member out of range sits on the edge of the radar.

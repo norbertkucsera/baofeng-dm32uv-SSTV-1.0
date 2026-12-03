@@ -21,7 +21,6 @@ WEAK void ui_svc_aprs_loc(aprs_loc_t *l) { memset(l, 0, sizeof(*l)); }
 WEAK void ui_svc_aprs_set_loc(const aprs_loc_t *l) { (void)l; }
 WEAK bool ui_svc_aprs_loc_send_now(void) { return false; }
 
-#define COURSE_UP_KMH	3u		// walking or faster: the radar turns with the course
 #define STALE_MS	(15u * 60u * 1000u)	// an older position is drawn dimmed
 #define DUP_MS		(10u * 60u * 1000u)	// another radio with our callsign: said this long after it was heard
 
@@ -124,6 +123,9 @@ static void ring_label(int x, int y, uint32_t m)
 	gfx_text(ui_layout.tiny, x, y, s, ui_col.dim);
 }
 
+// North up or course up, held against the GPS's jitter standing still
+static ui_radar_turn_t radar_turn;
+
 static void loc_draw(void)
 {
 	const radio_view_t *rv = ui_view();
@@ -171,8 +173,8 @@ static void loc_draw(void)
 		int cx = W / 2, cy = y + r + 1;
 		// the range set (a member beyond it sits on the rim), or one that fits the farthest
 		uint32_t range = loc.range != 0u ? aprs_loc_range_m(loc.range) : ui_radar_range_m(far);
-		bool course_up = me.fix && me.speed_kmh != 0xFFFFu && me.speed_kmh >= COURSE_UP_KMH && me.course != 0xFFFFu;
-		uint16_t up = course_up ? (uint16_t)(me.course % 360u) : 0u;
+		uint16_t up;
+		bool course_up = ui_radar_turn(&radar_turn, me.fix, me.speed_kmh, me.course, ui_st.now_ms, &up);
 		ui_circle(cx, cy, r, ui_col.line);
 		ui_circle(cx, cy, r / 2, ui_col.line);
 		ring_label(cx + 2, cy - r + 1, range);

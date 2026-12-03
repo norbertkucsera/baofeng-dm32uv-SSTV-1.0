@@ -1244,8 +1244,11 @@ static void test_locator(void)
 	// a member with an altitude before the tag (a GPS fix: every Locator packet before the fix) is still one
 	rx_line("Q1DEF-7>APZTST,WIDE1-1,NOGATE:=4903.70N/07201.80W>/A=001234LOC:7");
 	CHECK(aprs_station_find("Q1DEF-7", &st) && aprs_loc_group(st.text, strlen(st.text)) == 7);
+	// a compressed position, no course or speed, as a Locator beacon goes out
+	rx_line("Q1GHI-1>APZTST,WIDE1-1,NOGATE:=/6`gzT$DN[  CLOC:7");
+	CHECK(aprs_station_find("Q1GHI-1", &st) && st.has_pos && aprs_loc_group(st.text, strlen(st.text)) == 7);
 	aprs_get_view(&v);
-	CHECK(v.loc_heard == 2 && v.loc_sent == 3);
+	CHECK(v.loc_heard == 3 && v.loc_sent == 3);
 	// our own packet digipeated back is ours; heard straight it is another radio with our callsign
 	CHECK(v.dup_ms == 0);
 	rx_line("Q1TST-7>APZTST,Q1DIG*,NOGATE:=4903.60N/07201.70W>LOC:7");
