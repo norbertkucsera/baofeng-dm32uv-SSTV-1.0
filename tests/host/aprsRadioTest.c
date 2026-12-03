@@ -1284,6 +1284,85 @@ static void test_locator(void)
 	aprs_set_cfg(&c, now);
 }
 
+// Messages in the Locator's group (locator.md 3): to a station last heard on the group's frequency they go there with
+// the Locator's path and never to APRS-IS; one heard there is kept and acked there; to anyone else APRS as before
+static void test_locator_message(void)
+{
+	const uint32_t group_hz = 145350000u;
+	fake_tap.caps = AUDIO_TAP_FM_RX;
+	memset(&pcm, 0, sizeof(pcm));
+	reset();
+	chan.rx_hz = chan.tx_hz = group_hz;	// the channel on the group's frequency: the Locator's receiving there
+	settings_init();
+	radio_sm_init(&sm, now);
+	aprs_set_test_call("Q1TST");
+	configure(0, false);
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.kiss = true;
+	c.to_is = true;
+	aprs_set_cfg(&c, now);
+	aprs_loc_t l = { .on = true, .relay = false, .interval = 4, .group = 7, .range = 0, .freq_hz = group_hz };
+	aprs_set_loc(&l, now);
+	CHECK(wait_start(1, 40000));	// the Locator's first beacon
+	wait_idle();
+	run(200);
+	CHECK(aprs_rx_listening());
+	// a member heard there
+	rx_line("Q1ABC-7>APZTST,WIDE1-1,NOGATE:=4903.60N/07201.70W>LOC:7");
+	aprs_station_t st;
+	CHECK(aprs_station_find("Q1ABC-7", &st) && st.loc);
+	// to the member: on the group's frequency, the Locator's path, not to APRS-IS
+	nframes = 0;
+	host_out_has("");
+	CHECK(aprs_send_message("Q1ABC-7", "Meet at the hut"));
+	aprs_view_t v;
+	run(10);
+	aprs_get_view(&v);
+	CHECK(v.msg_pending && v.msg_loc);
+	CHECK(wait_start(2, 10000));
+	wait_idle();
+	CHECK(hw.tx_hz == group_hz && nframes == 1 &&
+	      strncmp(frames[0], "Q1TST-7>" APRS_TOCALL ",WIDE1-1,NOGATE::Q1ABC-7  :Meet at the hut{", 52) == 0);
+	CHECK(!host_out_has("GQ1TST-7"));
+	// its ack, heard on the group's frequency, ends it
+	const char *no = strchr(frames[0], '{') + 1;
+	char ack[96];
+	snprintf(ack, sizeof(ack), "Q1ABC-7>APZTST,WIDE1-1,NOGATE::Q1TST-7  :ack%s", no);
+	rx_line(ack);
+	run(1000);
+	aprs_get_view(&v);
+	CHECK(!v.msg_pending && v.msg_acked && !v.msg_loc);
+	// a message from the member there: kept, and acked on the group's frequency
+	nframes = 0;
+	rx_line("Q1ABC-7>APZTST,WIDE1-1,NOGATE::Q1TST-7  :On my way{5");
+	aprs_msg_t m;
+	CHECK(aprs_msg_peek(0, &m) && strcmp(m.from, "Q1ABC-7") == 0 && strcmp(m.text, "On my way") == 0);
+	CHECK(wait_start(3, 10000));
+	wait_idle();
+	CHECK(hw.tx_hz == group_hz && nframes == 1 &&
+	      strcmp(frames[0], "Q1TST-7>" APRS_TOCALL ",WIDE1-1,NOGATE::Q1ABC-7  :ack5") == 0);
+	// to a station never heard there: APRS's frequency and path, as before
+	nframes = 0;
+	CHECK(aprs_send_message("Q1ZZZ", "Hello"));
+	CHECK(wait_start(4, 10000));
+	wait_idle();
+	CHECK(hw.tx_hz == APRS_HZ && nframes == 1 && strstr(frames[0], ",WIDE1-1,WIDE2-1::Q1ZZZ    :Hello{") != NULL);
+	// the Locator off while a group message waits: it is dropped, not sent on APRS's frequency
+	run(200000);	// the last one's retries are done
+	CHECK(aprs_send_message("Q1ABC-7", "Again"));
+	l.on = false;
+	aprs_set_loc(&l, now);
+	nframes = 0;
+	run(30000);
+	aprs_get_view(&v);
+	CHECK(!v.msg_pending && nframes == 0);
+	c.kiss = false;
+	c.to_is = false;
+	aprs_set_cfg(&c, now);
+	fake_tap.caps = 0;
+}
+
 // Message store and forward (aprs.md 9.2), on the configured path: a message heard without its ack is kept, the sender told, and handed to
 // the addressee as a third-party packet once it is heard; its ack goes back to the sender the same way
 static void test_relay(void)
@@ -2510,6 +2589,7 @@ int main(void)
 	test_stations_digi_igate();
 	test_relay();
 	test_locator();
+	test_locator_message();
 	test_rx_stream();
 	test_locator_air();
 	test_rx_release_on_retune();

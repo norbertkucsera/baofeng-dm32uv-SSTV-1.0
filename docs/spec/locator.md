@@ -62,7 +62,8 @@ frequency it goes out on (`qframe_t.hz`).
 | Beacon | As set (interval, smart beaconing, triggers) | Its own timer: at once when turned on or moved to another frequency, then every Locator interval; a full queue tries again after 2 s. Locator screen OK: at once (`aprs_loc_send_now`) |
 | To APRS-IS, over DMR | As set | Never |
 | Receive | On its frequency with receiving on | On the group frequency, whatever APRS's receive setting |
-| Heard there | Everything APRS does | The station list, and the digipeater as fill-in (`WIDE1-1`) when **Repeat for the group** is on. No messages, relay, iGate or third-party traffic |
+| Messages | To anyone else | To a station whose last packet was heard on the group frequency (`aprs_station_t.loc`), while the Locator runs: on the group frequency with its path, never to APRS-IS (`out.loc`, `aprs.msg_loc` in the debug view). Turned off while one waits: the message is dropped |
+| Heard there | Everything APRS does | The station list, messages to us (kept and acked on the group frequency, with its path) and acks of ours, and the digipeater as fill-in (`WIDE1-1`) when **Repeat for the group** is on. No relay, iGate or third-party traffic |
 
 The receiver hears one frequency: the channel's. On the group frequency the Locator's rules apply; on a group frequency
 that is also APRS's, APRS's (the Locator's own packets say `NOGATE`, which the iGate keeps off APRS-IS anyway). Muting
@@ -108,6 +109,7 @@ Defaults (all zero): off, no frequency, 30 s, group 1, auto range, no repeating.
 |---|---|
 | `locatorTest` | The tag for 1-99 written and read back, groups 0 and 100, comments that aren't a tag, a tag followed by text, a tag after an altitude, the intervals, the range codes, the radar range steps and the 100 km cap, member positions north up, course up and beyond the range |
 | `aprsRadioTest` (`test_locator`) | The Locator's beacon on the group frequency with its path and tag, at its interval and on its Send now; APRS's page still on its frequency and its Send now there with its path, no tag; nothing to APRS-IS; the APRS settings unchanged; a member whose tag follows an altitude; the counters; our packet digipeated back isn't another radio, one heard straight with our callsign is; a PMR446 frequency taken, CB (not a band of the radio) refused; off: nothing more from the Locator |
+| `aprsRadioTest` (`test_locator_message`) | A message to a member heard on the group frequency goes there with the Locator's path and not to APRS-IS; its ack heard there ends it; a member's message there is kept and acked there; to a station not heard there, APRS's frequency and path; the Locator turned off with one waiting drops it |
 | `aprsRadioTest` (`test_locator_air`) | One radio's Locator beacon, its own tones modulated to audio, through a second radio's demodulator on the group frequency: the first radio is a member there, 30 km due south, inside the 50 km range and beyond the 20 km one |
 | `uiFlowTestLocator` | Tools > Locator opens (`screen=locator`) and says it is off; OK with the Locator off gives its toast; # opens the settings (`screen=locator-settings`) with the interval; the frequency entry opens; the Radar range row shows Auto |
 | `settingsTest` | The new fields' offsets and the record size |

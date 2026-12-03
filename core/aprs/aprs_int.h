@@ -68,6 +68,7 @@ typedef struct {
 		uint32_t next_ms;
 		bool acked;
 		bool want_ack;
+		bool loc;	// to a member of the Locator's group: on its frequency and path (locator.md 3)
 	} out;
 	uint16_t msg_seq;
 	uint8_t ring[OUT_RING];

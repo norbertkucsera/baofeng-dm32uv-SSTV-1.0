@@ -152,6 +152,7 @@ typedef struct {
 	uint32_t relay_delivered;	// kept ones acknowledged since the start
 	uint32_t dup_ms;		// another radio heard with our callsign and SSID, when (0 = never)
 	uint32_t loc_sent, loc_heard;	// the Locator's positions queued; packets heard with our group's tag
+	bool msg_loc;			// the message being sent goes on the Locator's frequency
 #endif
 } aprs_view_t;
 
@@ -165,6 +166,7 @@ typedef struct {
 	char sym_table, sym_code;
 	uint16_t course, speed_kn;
 	uint8_t type;		// aprs_type_t of the last packet
+	bool loc;		// the last packet was heard on the Locator's frequency: a member of the group there
 	uint16_t count;
 	char text[24];		// comment / status (truncated)
 } aprs_station_t;

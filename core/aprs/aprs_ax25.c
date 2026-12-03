@@ -736,6 +736,9 @@ void aprs_ax25_service(void)
 	aprs_s.v.msg_pending = aprs_s.out.active;
 	aprs_s.v.msg_tries = aprs_s.out.tries;
 	aprs_s.v.msg_acked = aprs_s.out.acked;
+#if CONFIG_LOCATOR
+	aprs_s.v.msg_loc = aprs_s.out.active && aprs_s.out.loc;
+#endif
 	if (!aprs_s.out.active || (int32_t)(aprs_s.now - aprs_s.out.next_ms) < 0) {
 		return;
 	}
@@ -744,12 +747,32 @@ void aprs_ax25_service(void)
 		aprs_changed();
 		return;
 	}
-	if (aprs_s.block != APRS_OK) {
+	// A message to a group member goes on the group's frequency with the Locator's path, and never to APRS-IS
+	bool loc = false;
+	uint8_t block = aprs_s.block;
+	uint32_t hz = aprs_hz();
+	const char *path = aprs_path();
+#if CONFIG_LOCATOR
+	if (aprs_s.out.loc) {
+		if (!aprs_loc_active()) {	// the Locator was turned off: the group's frequency is gone
+			aprs_s.out.active = false;
+			aprs_changed();
+			return;
+		}
+		loc = true;
+		block = loc_block();
+		hz = loc_hz();
+		path = APRS_LOC_PATH;
+	}
+#endif
+	if (block != APRS_OK) {
 		return;
 	}
 	size_t n = aprs_build_message(aprs_s.out.to, aprs_s.out.text, aprs_s.out.msgno, aprs_s.info, sizeof(aprs_s.info));
-	if (n != 0 && queue_frame(K_MSG, aprs_path(), aprs_s.info, n)) {
-		own_to_is(aprs_s.info, n);
+	if (n != 0 && queue_frame_on(K_MSG, path, aprs_s.info, n, hz)) {
+		if (!loc) {
+			own_to_is(aprs_s.info, n);
+		}
 		aprs_s.out.tries++;
 		aprs_s.out.next_ms = aprs_s.now + (MSG_RETRY_MS << (aprs_s.out.tries - 1u));
 		if (!aprs_s.out.want_ack)
@@ -837,6 +860,7 @@ static void station_update(const ax25_frame_t *f, const aprs_parsed_t *p)
 	}
 	s->heard_ms = aprs_s.now;
 	s->direct = direct;
+	s->loc = aprs_s.rx_loc;
 	s->type = p->type;
 	s->count++;
 	if (p->has_pos && p->type != APRS_T_OBJECT && p->type != APRS_T_ITEM) {	// an object's position isn't its sender's
@@ -903,7 +927,8 @@ void aprs_dmr_heard(uint32_t id, const char *alias, int32_t lat, int32_t lon, ui
 	UNLOCK();
 }
 
-static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
+// A message to us; loc: heard on the Locator's frequency, where its ack goes back (locator.md 3)
+static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p, bool loc)
 {
 	char from[AX25_CALL_LEN + 4], me[AX25_CALL_LEN + 4];
 	addr_text(&f->src, from);
@@ -946,10 +971,20 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 		memcpy(aprs_s.v.last_msg_from, from, sizeof(aprs_s.v.last_msg_from));
 		aprs_changed();
 	}
-	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK) {
+#if CONFIG_LOCATOR
+	uint8_t block = loc ? loc_block() : aprs_s.block;
+	uint32_t hz = loc ? loc_hz() : aprs_hz();
+	const char *path = loc ? APRS_LOC_PATH : aprs_path();
+#else
+	(void)loc;
+	uint8_t block = aprs_s.block;
+	uint32_t hz = aprs_hz();
+	const char *path = aprs_path();
+#endif
+	if (p->msgno[0] != '\0' && block == APRS_OK) {
 		size_t n = aprs_build_ack(from, p->msgno, false, aprs_s.info, sizeof(aprs_s.info));
 		if (n != 0) {
-			queue_frame(K_ACK, aprs_path(), aprs_s.info, n);
+			queue_frame_on(K_ACK, path, aprs_s.info, n, hz);
 		}
 	}
 }
@@ -968,7 +1003,7 @@ static void third_party_in(const ax25_frame_t *f)
 	}
 	aprs_parse(&in.dst, in.info, in.info_len, &q);
 	if (q.type == APRS_T_MESSAGE) {
-		message_in(&in, &q);
+		message_in(&in, &q, false);
 	}
 }
 
@@ -1007,11 +1042,11 @@ void aprs_rx_frame(const uint8_t *frame, size_t n, uint32_t now_ms)
 		aprs_s.v.loc_heard++;
 	}
 #endif
-	// On the Locator's own frequency only the station list and the group's repeating: messages, the relay, the
-	// iGate and third-party traffic are APRS's, on its frequency (locator.md 3)
+	// On the Locator's own frequency the station list, the group's messages to us and the group's repeating: the
+	// relay, the iGate and third-party traffic are APRS's, on its frequency (locator.md 3)
 	bool loc = aprs_s.rx_loc;
-	if (p.type == APRS_T_MESSAGE && aprs_s.me_ok && !loc) {
-		message_in(&f, &p);
+	if (p.type == APRS_T_MESSAGE && aprs_s.me_ok) {
+		message_in(&f, &p, loc);
 	}
 	if (aprs_s.cfg.relay && aprs_s.me_ok && !loc) {
 		// Store and forward (aprs.md 9.2): what is kept for this station goes out, and others' plain messages are
@@ -1354,15 +1389,29 @@ bool aprs_send_message_opts(const char *to, const char *text, uint8_t flags)
 		text = composed;
 		xl += cn;
 	}
+	char to_text[AX25_CALL_LEN + 4];
+	ax25_addr_format(&x, false, to_text);
 	LOCK();
-	if (rf_block() != APRS_OK) {
+	// To a station last heard on the Locator's frequency while it runs: a group member, reached there (locator.md 3)
+	bool loc = false;
+#if CONFIG_LOCATOR
+	if (aprs_loc_active()) {
+		const aprs_station_t *st = station_find(to_text);
+		loc = st != NULL && st->loc;
+	}
+	uint8_t block = loc ? loc_block() : rf_block();
+#else
+	uint8_t block = rf_block();
+#endif
+	if (block != APRS_OK) {
 		UNLOCK();
 		return false;
 	}
 	memset(&aprs_s.out, 0, sizeof(aprs_s.out));
 	aprs_s.out.active = true;
+	aprs_s.out.loc = loc;
 	aprs_s.out.want_ack = (flags & APRS_MSG_ACK) != 0;
-	ax25_addr_format(&x, false, aprs_s.out.to);
+	memcpy(aprs_s.out.to, to_text, sizeof(aprs_s.out.to));
 	memcpy(aprs_s.out.text, text, xl + 1u);
 	if (aprs_s.out.want_ack) {
 		aprs_s.msg_seq = (uint16_t)(aprs_s.msg_seq % 999u + 1u);

@@ -138,6 +138,12 @@ static void view_settings(dl_text_t *t)
 		c.dmr_udt, c.kiss, c.rx_on, c.igate);
 	dl_text(t, "set.aprs_igate_tx=%u\nset.aprs_digi=%u\nset.aprs_to_is=%u\nset.aprs_mute=%u\n", c.igate_tx, c.digi, c.to_is,
 		c.mute);
+#if CONFIG_LOCATOR
+	aprs_loc_t l;
+	aprs_get_loc(&l);
+	dl_text(t, "set.loc_on=%u\nset.loc_active=%u\nset.loc_group=%u\nset.loc_freq_hz=%u\n", l.on ? 1u : 0u,
+		aprs_loc_running() ? 1u : 0u, l.group, (unsigned)l.freq_hz);
+#endif
 }
 
 void debuglink_view_aprs(uint8_t part, dl_text_t *t)
@@ -191,6 +197,9 @@ void debuglink_view_aprs(uint8_t part, dl_text_t *t)
 		(unsigned)v.igated, (unsigned)v.is_to_rf, (unsigned)v.digi_sent, v.stations, v.messages);
 	dl_text(t, "aprs.msg_pending=%u\naprs.msg_tries=%u\naprs.msg_acked=%u\naprs.rx_listening=%u\n", v.msg_pending,
 		v.msg_tries, v.msg_acked, aprs_rx_listening() ? 1u : 0u);
+#if CONFIG_LOCATOR
+	dl_text(t, "aprs.msg_loc=%u\n", v.msg_loc ? 1u : 0u);
+#endif
 #if CONFIG_APRS_RX
 	{
 		aprs_cfg_t rc;

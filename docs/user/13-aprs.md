@@ -158,6 +158,10 @@ On the Locator screen:
   older than 15 minutes is grey. A member out of range sits on the edge of the radar.
 - **OK** sends your position now.
 
+Messages to a member go on the group's frequency too, and stay off the internet: write one as usual (Tools > APRS >
+Stations heard, select the member, Message). The radio sends it there when that station was last heard on the group's
+frequency, and its acknowledgment comes back the same way. A message to anyone else goes on the APRS frequency.
+
 Each radio sends with its own callsign: the radio name (next to the DMR ID) with the APRS SSID, as on the APRS
 page. Two radios with the same callsign and SSID never see each other: the screen says so when it hears one. Give one
 of them another SSID on the APRS page. With no callsign set, nothing is sent: the screen says that too. While nobody
