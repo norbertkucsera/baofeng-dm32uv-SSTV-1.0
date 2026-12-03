@@ -149,3 +149,20 @@ Without a codec the firmware runs, with FM only. See [The codec](codec.md).
 With the radio's stock firmware file in `codecs/`, `make` also writes `<image>_codec.bin`, the image with the codec
 merged in (`tools/codec_auto.py` picks the stock file by SHA-256 and runs the board's codec tool). Flash that file with
 any route above. Git ignores everything in `codecs/` except its [README](../../codecs/README.md).
+
+## One offline HTML file
+
+`tools/offline_pack.py` makes one HTML file for one board that works without the network: the web installer, the
+codeplug editor and the Live page (messages, map and traffic from a radio on the cable, `site/static/js/live/`), in a
+side panel, with prebuilt images inside for every on/off combination of the Tools features (SSTV, Fox hunt, Parrot,
+Locator). The installer's build step picks among them; any other build request says the file can't make it.
+
+```
+tools/offline_variants.sh <b> <version> <variants dir>      # 16 builds, each with its release .bin and .json
+python3 site/build.py                                         # the built site, in build/site (website.md)
+tools/offline_pack.py --board <b> --site build/site --variants <variants dir> --esbuild <esbuild> \
+	--out <file>.html --name <version>
+```
+
+The file answers the pages' data and build requests itself: nothing goes to the RadioFoundry servers. It is in
+English; the public site's pages stay the translated ones. The site build is in [website.md](website.md).
