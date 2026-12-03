@@ -836,6 +836,6 @@ uint16_t aprs_loc_interval_s(uint8_t code)
 
 uint32_t aprs_loc_range_m(uint8_t code)
 {
-	static const uint32_t m[] = { 0, 100, 200, 500, 1000, 2000, 5000, 10000 };
+	static const uint32_t m[] = { 0, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000 };
 	return m[code < sizeof(m) / sizeof(m[0]) ? code : 0u];
 }

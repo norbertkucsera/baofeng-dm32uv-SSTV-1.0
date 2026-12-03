@@ -104,6 +104,10 @@ static void dist_text(sbuf_t *b, uint32_t m)
 {
 	if (m >= 1000u) {
 		sb_u32(b, m / 1000u, 1);
+		if (m % 1000u != 0u && m < 10000u) {	// the 5 km radar's inner ring: 2.5 km, not 2 km
+			sb_chr(b, '.');
+			sb_u32(b, m % 1000u / 100u, 1);
+		}
 		sb_str(b, " km");
 	} else {
 		sb_u32(b, m, 1);

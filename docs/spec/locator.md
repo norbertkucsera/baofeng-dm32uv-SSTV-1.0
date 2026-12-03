@@ -41,7 +41,7 @@ The beacon's comment is the tag alone: `LOC:` and the group number without leadi
 | `aprs_loc_tag(group, out, cap)` | Writes the tag; 0 (nothing written) for group 0 or over 99 |
 | `aprs_loc_group(text, len)` | The group of a comment that starts with the tag, or has it right after an altitude (`/A=` and 6 digits or a sign and 5): `LOC:`, then 1-2 digits not starting the group at 0, then the end or a non-digit. 0 for anything else (lower case, a leading space, three digits, other text before the tag) |
 | `aprs_loc_interval_s(code)` | Codes 0-4: 30 s, 1 min, 2 min, 5 min, 10 min. Anything else: 1 min |
-| `aprs_loc_range_m(code)` | Codes 0-7: 0 (auto), 100 m, 200 m, 500 m, 1 km, 2 km, 5 km, 10 km. Anything else: 0 |
+| `aprs_loc_range_m(code)` | Codes 0-10: 0 (auto), 100 m, 200 m, 500 m, 1 km, 2 km, 5 km, 10 km, 20 km, 50 km, 100 km. Anything else: 0 |
 
 Another radio's APRS station sees a member as an ordinary position with the comment `LOC:7`. The Locator's packet
 carries no altitude: a position's builder writes `/A=` before the comment, and the first firmware with the Locator
@@ -76,7 +76,7 @@ APRS audio (`aprs_mute_hz`) mutes APRS's frequency only: the group may talk on i
 |---|---|
 | Top | The title and the group |
 | Status line | Off: "# to set up"; no frequency; no callsign (nothing goes out: the radio name isn't one); the same callsign and SSID heard straight from another radio in the last 10 minutes (`aprs_view_t.dup_ms`: neither lists the other); "Tune to" and the frequency; "No GPS fix"; otherwise the frequency and the interval |
-| Radar | Two rings, labeled with their distance. The range is the one set (Radar range), or on Auto a round step (100 m to 10 km) at least 15 % beyond the farthest member (`ui_radar_range_m`). North up; course up from 3 km/h with a course, "N" marked where north is. The radio at the center as a cross, members as dots with their callsign (no SSID) when the radar is large enough. A member beyond the range sits on the rim as a ring |
+| Radar | Two rings, labeled with their distance (the inner one to 0.1 km under 10 km: 2.5 km on the 5 km radar). The range is the one set (Radar range), or on Auto a round step (100 m to 100 km) at least 15 % beyond the farthest member (`ui_radar_range_m`). North up; course up from 3 km/h with a course, "N" marked where north is. The radio at the center as a cross, members as dots with their callsign (no SSID) when the radar is large enough. A member beyond the range sits on the rim as a ring |
 | Members | Up to 3 rows: callsign, distance and direction, the position's age, most recently heard first. A position older than 15 minutes is dimmed. With none: "No one from the group yet" and "Sent N, heard M" (`loc_sent`: the Locator's positions queued; `loc_heard`: packets with the group's tag heard) |
 | Keys | OK sends the position now; # opens the settings |
 
@@ -85,7 +85,7 @@ pixels there is no radar, only the list.
 
 **Locator settings** (`locator-settings`): On (without a frequency it is on but idle, and says to set one), Frequency
 (typed as on the APRS page; "The radio can't send there" for one outside its bands), Interval (OK next, hold back),
-Group (OK +1, hold -1, round from 99 to 1), Radar range (Auto, 100 m to 10 km; OK next, hold back), Repeat for the
+Group (OK +1, hold -1, round from 99 to 1), Radar range (Auto, 100 m to 100 km; OK next, hold back), Repeat for the
 group, Send position now.
 
 ## 5. Settings
@@ -106,7 +106,8 @@ Defaults (all zero): off, no frequency, 30 s, group 1, auto range, no repeating.
 
 | Test | Checks |
 |---|---|
-| `locatorTest` | The tag for 1-99 written and read back, groups 0 and 100, comments that aren't a tag, a tag followed by text, a tag after an altitude, the intervals, the range codes, the radar range steps and the 10 km cap, member positions north up, course up and beyond the range |
+| `locatorTest` | The tag for 1-99 written and read back, groups 0 and 100, comments that aren't a tag, a tag followed by text, a tag after an altitude, the intervals, the range codes, the radar range steps and the 100 km cap, member positions north up, course up and beyond the range |
 | `aprsRadioTest` (`test_locator`) | The Locator's beacon on the group frequency with its path and tag, at its interval and on its Send now; APRS's page still on its frequency and its Send now there with its path, no tag; nothing to APRS-IS; the APRS settings unchanged; a member whose tag follows an altitude; the counters; our packet digipeated back isn't another radio, one heard straight with our callsign is; a PMR446 frequency taken, CB (not a band of the radio) refused; off: nothing more from the Locator |
+| `aprsRadioTest` (`test_locator_air`) | One radio's Locator beacon, its own tones modulated to audio, through a second radio's demodulator on the group frequency: the first radio is a member there, 30 km due south, inside the 50 km range and beyond the 20 km one |
 | `uiFlowTestLocator` | Tools > Locator opens (`screen=locator`) and says it is off; OK with the Locator off gives its toast; # opens the settings (`screen=locator-settings`) with the interval; the frequency entry opens; the Radar range row shows Auto |
 | `settingsTest` | The new fields' offsets and the record size |

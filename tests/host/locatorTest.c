@@ -39,10 +39,18 @@ int main(void)
 	CHECK(ui_radar_range_m(0) == 100 && ui_radar_range_m(80) == 100 && ui_radar_range_m(90) == 200, "short ranges");
 	CHECK(ui_radar_range_m(900) == 2000 && ui_radar_range_m(4300) == 5000 && ui_radar_range_m(4400) == 10000,
 	      "km ranges");
-	CHECK(ui_radar_range_m(9000) == 10000 && ui_radar_range_m(900000) == 10000, "capped at 10 km");
-	// The range setting: auto, then 100 m to 10 km
+	CHECK(ui_radar_range_m(9000) == 20000 && ui_radar_range_m(17000) == 20000 && ui_radar_range_m(18000) == 50000,
+	      "tens of km");
+	CHECK(ui_radar_range_m(43000) == 50000 && ui_radar_range_m(44000) == 100000, "to 100 km");
+	CHECK(ui_radar_range_m(87000) == 100000 && ui_radar_range_m(900000) == 100000, "capped at 100 km");
+	// The range setting: auto, then 100 m to 100 km
 	CHECK(aprs_loc_range_m(0) == 0 && aprs_loc_range_m(1) == 100 && aprs_loc_range_m(3) == 500 &&
-	      aprs_loc_range_m(7) == 10000 && aprs_loc_range_m(8) == 0, "range codes");
+	      aprs_loc_range_m(7) == 10000 && aprs_loc_range_m(8) == 20000 && aprs_loc_range_m(9) == 50000 &&
+	      aprs_loc_range_m(10) == 100000 && aprs_loc_range_m(11) == 0, "range codes");
+	// A member 80 km away on the 100 km radar: 4/5 of the radius
+	int fx, fy;
+	CHECK(ui_radar_xy(80000, 180, 0, 100000, 100, &fx, &fy) && fx == 0 && fy == 80, "far: %d %d", fx, fy);
+	CHECK(!ui_radar_xy(120000, 0, 0, 100000, 100, &fx, &fy) && fy == -100, "beyond 100 km: on the rim");
 
 	// North up: north at the top, east to the right; half the range at half the radius
 	int dx, dy;

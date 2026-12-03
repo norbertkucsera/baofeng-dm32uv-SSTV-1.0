@@ -53,7 +53,7 @@ typedef enum { APRS_VIA_RF, APRS_VIA_DMR, APRS_VIA_BOTH, APRS_VIA_COUNT } aprs_v
 #define APRS_LOC_PATH		"WIDE1-1,NOGATE"
 #define APRS_LOC_INTERVALS	5u
 #define APRS_LOC_GROUP_MAX	99u
-#define APRS_LOC_RANGES		8u	// radar range codes: 0 auto, then 100 m to 10 km (aprs_loc_range_m)
+#define APRS_LOC_RANGES		11u	// radar range codes: 0 auto, then 100 m to 100 km (aprs_loc_range_m)
 
 typedef struct {
 	bool on;

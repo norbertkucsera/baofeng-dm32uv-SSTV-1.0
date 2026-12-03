@@ -14,7 +14,7 @@ int ui_isin(int deg);
 void ui_circle(int cx, int cy, int r, color_t c);
 void ui_disc(int cx, int cy, int r, color_t c);
 
-// The radar's outer ring for the farthest station: the smallest round distance (100 m, 200 m, 500 m, 1 km ... 10 km)
+// The radar's outer ring for the farthest station: the smallest round distance (100 m, 200 m, 500 m, 1 km ... 100 km)
 // at least 15 % beyond it
 uint32_t ui_radar_range_m(uint32_t far_m);
 // Where a station dist_m away on bearing_deg (true, 0 north) sits on a radar of radius r for range_m, with up_deg

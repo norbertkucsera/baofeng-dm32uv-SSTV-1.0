@@ -146,7 +146,7 @@ Set it up on every radio of the group, the same way (press **#** on the Locator 
 | Frequency | The group's frequency, typed in. Any frequency the radio transmits on; using it within the band's rules is up to you. It never changes the APRS frequency, which follows your APRS region |
 | Interval | How often your position is sent: 30 s, 1, 2, 5 or 10 min |
 | Group | 1-99. You see only the stations with the same group number |
-| Radar range | Auto (fits the farthest member, up to 10 km), or 100 m, 200 m, 500 m, 1, 2, 5 or 10 km. A member farther than the range sits on the edge of the radar |
+| Radar range | Auto (fits the farthest member, up to 100 km), or 100 m, 200 m, 500 m, 1, 2, 5, 10, 20, 50 or 100 km. A member farther than the range sits on the edge of the radar |
 | Repeat for the group | Your radio repeats the group's packets once, for members out of each other's reach. Turn it on for a radio up high |
 | Send position now | Sends your position at once |
 

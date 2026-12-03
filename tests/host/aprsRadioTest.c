@@ -2223,6 +2223,71 @@ static void test_rx_stream(void)
 	CHECK(sm.view.state == RS_IDLE);
 	fake_tap.caps = 0;
 }
+
+// The Locator over the air (locator.md 1, 3): radio A's own beacon, its tones as audio, through radio B's demodulator
+// to a member on B's radar 30 km away. The whole chain the radios run, with nothing typed in between
+static void test_locator_air(void)
+{
+	static uint8_t tones[sizeof(hw.tones)];
+	static int16_t audio[40000];
+	const uint32_t group_hz = 145350000u;
+	aprs_loc_t l = { .on = true, .relay = false, .interval = 4, .group = 7, .range = 9, .freq_hz = group_hz };
+	// Radio A, at 46.7712 N 23.6236 E: the Locator's first beacon, on the group frequency
+	fake_tap.caps = AUDIO_TAP_FM_RX;
+	memset(&pcm, 0, sizeof(pcm));
+	reset();
+	aprs_set_test_call("Q1AAA");
+	configure(0, false);
+	fixed_position(467712000, 236236000);
+	aprs_set_loc(&l, now);
+	CHECK(wait_start(1, 40000));
+	wait_idle();
+	CHECK(hw.tx_hz == group_hz && nframes == 1 && strstr(frames[0], "Q1AAA-7>") == frames[0] &&
+	      strstr(frames[0], ",WIDE1-1,NOGATE:") != NULL && strstr(frames[0], "LOC:7") != NULL);
+	uint32_t nbits = hw.nbits;
+	memcpy(tones, hw.tones, sizeof(tones));
+	CHECK(nbits > 200);
+	// Radio B, 0.27 degrees (30.0 km) north of A, its channel on the group frequency, the same group
+	memset(&pcm, 0, sizeof(pcm));
+	reset();
+	chan.rx_hz = chan.tx_hz = group_hz;
+	settings_init();
+	radio_sm_init(&sm, now);
+	aprs_set_test_call("Q1BBB");
+	configure(0, false);
+	fixed_position(470412000, 236236000);
+	aprs_set_loc(&l, now);
+	CHECK(wait_start(1, 40000));	// B's own first beacon goes out, then B listens
+	wait_idle();
+	run(200);
+	CHECK(aprs_rx_listening() && pcm.cb != NULL);
+	aprs_station_t st;
+	CHECK(!aprs_station_find("Q1AAA-7", &st));
+	// A's tones as FM audio, between stretches of silence
+	afsk_mod_t m;
+	afsk_mod_init(&m, 8000);
+	memset(audio, 0, sizeof(audio));
+	size_t k = afsk_mod(&m, tones, nbits, 8000, audio + 800, sizeof(audio) / sizeof(audio[0]) - 1600);
+	CHECK(k > 0);
+	for (size_t i = 0; i + AUDIO_BLOCK_SAMPLES <= k + 1600; i += AUDIO_BLOCK_SAMPLES) {
+		feed(audio + i);
+	}
+	run(100);
+	// A is in B's station list as a member: its position, the group tag, 30 km due south
+	CHECK(aprs_station_find("Q1AAA-7", &st) && st.has_pos && aprs_loc_group(st.text, strlen(st.text)) == 7);
+	uint32_t dist_m = 0;
+	uint16_t deg = 0;
+	CHECK(ui_svc_aprs_range(&st, &dist_m, &deg));
+	CHECK(dist_m > 29700u && dist_m < 30300u && deg >= 179u && deg <= 181u);
+	// on the 50 km radar (range code 9) it is inside; on the 20 km one it sits on the rim
+	CHECK(dist_m <= aprs_loc_range_m(9) && dist_m > aprs_loc_range_m(8));
+	aprs_view_t v;
+	aprs_get_view(&v);
+	CHECK(v.loc_heard == 1 && v.loc_sent == 1 && v.dup_ms == 0);
+	l.on = false;
+	aprs_set_loc(&l, now);
+	fake_tap.caps = 0;
+}
 // A board with its own receive path and no transmit one (tx_start NULL): its audio reaches the
 // demodulator at its own rate, nothing is sent on RF and the transmitter is never keyed for APRS
 static struct {
@@ -2443,6 +2508,7 @@ int main(void)
 	test_relay();
 	test_locator();
 	test_rx_stream();
+	test_locator_air();
 	test_rx_release_on_retune();
 	test_mute();
 	test_rx_board_only();
