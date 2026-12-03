@@ -233,18 +233,19 @@ Off by default.
 The receive setting and messaging default to on when the radio can receive (`aprs_can_receive()`: the build has
 `CONFIG_APRS_RX` and one of the two paths exists).
 
-The demodulator (`afsk.c`): 8-48 kHz samples, a correlator per tone with hysteresis and a PLL that tightens once a
+The demodulator (`afsk.c`): 8-48 kHz samples, a correlator per tone and a PLL that tightens once a
 flag is seen and follows the sender's bit rate. Integer arithmetic only: the float version's soft-float square roots and divisions took most of the
 CPU of an HR_C7000 board (no FPU) at 8 kHz.
 
-Two decision paths run side by side on the same samples, each with its own correlators, clock and HDLC decoder: one
-on the audio as received, one after a high pass (two first-order stages at 700 Hz). A frame either path finds is
-delivered once: the second copy (same length and FCS within a quarter second) is dropped. The correlators span one bit,
+Three decision paths run side by side on the same samples, each with its own correlators, clock and HDLC decoder:
+the audio as received with decision feedback (below), the audio after a high pass (two first-order stages at 700 Hz),
+and the audio as received without feedback. A frame any path finds is delivered once: a later copy (same length and
+FCS within a quarter second) is dropped. The correlators span one bit,
 so their passbands are wide, and audio under the tones leaks into the mark correlator. A receiver on an HR_C7000 board getting a flat
 transmitter at a strong level had 320-400 Hz 1-10 dB under the tones in its receive audio and decoded 50-80 % of
 the frames with one path; with both, 12 of 12 (measured). The high pass alone costs weak signals (its phase
-shift between the tones moves the tone edges), which is why the received path stays. Both paths together take about
-6 % of that CPU at 8 kHz.
+shift between the tones moves the tone edges), which is why the received path stays. Two paths took about 6 % of that
+CPU at 8 kHz; the third adds half of that again.
 
 Each path's clock is a second order loop: each tone edge pulls its phase (a quarter of the error on the preamble, a
 twelfth in a frame) and its rate (error / 2^7 a sample, within 2.5 %). With the phase loop alone a steady clock
@@ -258,16 +259,22 @@ such a lone bit (measured). Two measures, both in `afsk.c`:
 
 | Measure | What it does | On those packets |
 |---|---|---|
-| Decision feedback (received path only) | At the bit's sampling, the bar for the tone that differs from the previous bit's is lowered by 24/256 of the full swing | Wrong bits 8-11 down to 1-3 a packet. On the high passed path it cost noisy synthetic frames, so that path decides without it |
-| FCS repair | Each path keeps a frame's tone decisions (up to 1280, a position packet) and its four least sure ones. When the FCS fails it turns over each of them, then each pair, and takes a result whose FCS checks and whose shape is a UI frame (addresses, control 0x03, PID 0xF0) | 3 of 4 packets decoded, 2 of them repaired; none before (`afsk_demod_t.repaired`) |
+| Decision feedback (first path only) | At the bit's sampling, the bar for the tone that differs from the previous bit's is lowered by 24/256 of the full swing | Wrong bits 8-11 down to 1-3 a packet. On noisy or emphasized audio it costs about as many frames as it gains, so the other two paths decide without it |
+| FCS repair | Each path keeps a frame's tone decisions (up to 1280, a position packet) and its eight least sure ones. When the FCS fails it turns over each of them, then each pair, and takes a result whose FCS checks and whose shape is a UI frame (addresses, control 0x03, PID 0xF0) | 3 of 4 packets decoded, 2 of them repaired; none before (`afsk_demod_t.repaired`) |
+
+The tone decision has no hysteresis: the clock's loop filter already ignores a lone noisy edge, and 13/256 of
+hysteresis lost frames on noisy audio. On a synthetic set (62 conditions of 30 position packets at 8 kHz: 300 Hz to
+2.6 or 3 kHz receive filters, transmit pre-emphasis or receive de-emphasis, ±0.8 % clock, ±4 and ±8 dB twist, 10-30 dB
+SNR) the three paths with eight repair candidates and no hysteresis decode 1780 of 1860 frames; two paths with four
+candidates and hysteresis decoded 1657. Ten minutes of noise give no frame.
 
 Host sweep (`aprsTest --sweep`, frames decoded of 100, noise over the full band):
 
 | Audio | 10 dB SNR | 12 dB | 14 dB | 20 dB, 350 Hz 3 dB under the tones |
 |---|---|---|---|---|
-| Flat | 96 | 100 | 100 | 100 (one path: 7) |
-| De-emphasized (flat transmitter, 750 us receiver) | 98 | 100 | 100 | 99 (one path: 57) |
-| Pre-emphasized (pre-emphasizing transmitter, flat receiver) | 11 | 51 | 76 | 92 (one path: 0) |
+| Flat | 100 (two paths: 96) | 100 | 100 | 100 (one path: 7) |
+| De-emphasized (flat transmitter, 750 us receiver) | 100 (two paths: 98) | 100 | 100 | 100 (one path: 57) |
+| Pre-emphasized (pre-emphasizing transmitter, flat receiver) | 35 (two paths: 11) | 88 (51) | 99 (76) | 91 (one path: 0) |
 
 Squelch gated audio loses the start of a transmission until the squelch opens; the sender's TX delay (flags before
 the frame) covers that. The debug link's `aprs.rx_peak`, `rx_bits` and HDLC counters

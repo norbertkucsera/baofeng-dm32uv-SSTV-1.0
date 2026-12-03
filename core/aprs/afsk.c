@@ -67,7 +67,8 @@ size_t afsk_mod_twist(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16
 	return n;
 }
 
-// Hysteresis on the normalized difference, in 1/256 (13 = 0.05)
+// Hysteresis on the normalized difference, in 1/256. None: the clock's loop filter already rides out a lone noisy
+// edge, and 13 (0.05) lost frames on noisy and emphasized audio (aprs.md 5)
 // The high passed path's corner, two first-order stages. A one-bit correlator is short and its passband wide, so
 // audio under the tones (a receiver's hum, sub-audible tone residue) leaks into the mark correlator. A radio heard
 // a flat transmitter with 320-400 Hz 1-10 dB under the tones and decoded about half the frames; high passed, all of
@@ -77,7 +78,7 @@ size_t afsk_mod_twist(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16
 #define AFSK_HPF_HZ		700
 #endif
 #ifndef AFSK_HYST_Q8
-#define AFSK_HYST_Q8		13
+#define AFSK_HYST_Q8		0
 #endif
 #ifndef AFSK_PLL_LOCKED
 #define AFSK_PLL_LOCKED		12
@@ -91,9 +92,6 @@ size_t afsk_mod_twist(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16
 // wrong bits from 8-11 to 1-3 a packet (aprs.md 5)
 #ifndef AFSK_DFE_Q8
 #define AFSK_DFE_Q8		24
-#endif
-#ifndef AFSK_DFE_PATH
-#define AFSK_DFE_PATH		0
 #endif
 // The clock's frequency loop: each edge's phase error moves the bit rate by error / 2^AFSK_PLL_FREQ_SHIFT, within
 // AFSK_PLL_FREQ_PPM of nominal. A phase loop alone leaves a steady error of offset / gain: a sender (or a receiver's
@@ -293,7 +291,7 @@ static void path_sample(afsk_demod_t *d, afsk_path_t *p, int32_t x, int32_t cm, 
 	int64_t pm = p->peak_mark, ps = p->peak_space;
 	int64_t diff = (int64_t)mm * ps - (int64_t)ms * pm;
 	int64_t hyst = (int64_t)(((uint64_t)pm * (uint64_t)ps) >> 8) * AFSK_HYST_Q8;
-	// a little hysteresis: noise near the crossing doesn't flip the tone back and forth (each flip moves the clock)
+	// hysteresis, if any: noise near the crossing doesn't flip the tone back and forth (each flip moves the clock)
 	bool mark = p->last_mark ? diff > -hyst : diff > hyst;
 
 	// Clock recovery: the PLL counter wraps from +2^31 to -2^31 once a bit, which is where the bit is sampled (mid
@@ -305,8 +303,8 @@ static void path_sample(afsk_demod_t *d, afsk_path_t *p, int32_t x, int32_t cm, 
 			d->bits++;
 		}
 		int64_t unit = (int64_t)(((uint64_t)pm * (uint64_t)ps) >> 8);	// 1/256 of the full swing
-		// on one path only: without the radio's smearing it costs noisy frames, and the other path keeps those
-		int64_t q = p == &d->path[AFSK_DFE_PATH] ? AFSK_DFE_Q8 : 0;
+		// on the paths that use it: without the radio's smearing it costs noisy frames, and the others keep those
+		int64_t q = (AFSK_PATH_DFE >> (p - d->path)) & 1u ? AFSK_DFE_Q8 : 0;
 		int64_t thr = p->last_bit ? unit * q : -unit * q;
 		bool bit = diff > thr;
 		p->last_bit = bit;
@@ -349,16 +347,16 @@ static void sample(afsk_demod_t *d, int16_t s)
 	d->ph_mark += d->inc_mark;
 	d->ph_space += d->inc_space;
 	d->samples++;
-	path_sample(d, &d->path[0], s, cm, sm, cs, ss);
-	afsk_path_t *h = &d->path[1];
 	int32_t x = s;
 	for (int k = 0; k < 2; k++) {
-		int32_t y = (int32_t)(((int64_t)d->hp_a * (h->hp_y[k] + x - h->hp_x[k])) >> 15);
-		h->hp_x[k] = x;
-		h->hp_y[k] = y;
+		int32_t y = (int32_t)(((int64_t)d->hp_a * (d->hp_y[k] + x - d->hp_x[k])) >> 15);
+		d->hp_x[k] = x;
+		d->hp_y[k] = y;
 		x = y;
 	}
-	path_sample(d, h, x, cm, sm, cs, ss);
+	for (int i = 0; i < AFSK_PATHS; i++) {
+		path_sample(d, &d->path[i], (AFSK_PATH_HP >> i) & 1u ? x : s, cm, sm, cs, ss);
+	}
 	if (++d->pos >= d->win) {
 		d->pos = 0;
 	}

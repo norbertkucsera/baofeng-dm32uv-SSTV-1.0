@@ -41,7 +41,19 @@ size_t afsk_mod_twist(afsk_mod_t *m, const uint8_t *tones, uint32_t nbits, int16
 // A frame the demodulator found (FCS good): bytes without the FCS
 typedef void (*afsk_frame_fn)(const uint8_t *frame, size_t n, void *ctx);
 
-#define AFSK_PATHS		2	// the audio as received, and high passed
+// The decision paths, each with its own correlators, clock and HDLC decoder; a frame any of them finds is taken once.
+// Path i reads the high passed audio when bit i of AFSK_PATH_HP is set, else the audio as received, and uses decision
+// feedback when bit i of AFSK_PATH_DFE is set. Feedback rescues a radio's smeared lone bits but costs noisy and
+// emphasized audio about as much as it gains, so the received audio runs both with and without it (aprs.md 5)
+#ifndef AFSK_PATHS
+#define AFSK_PATHS		3	// as received with feedback, high passed, as received without
+#endif
+#ifndef AFSK_PATH_HP
+#define AFSK_PATH_HP		0x2u
+#endif
+#ifndef AFSK_PATH_DFE
+#define AFSK_PATH_DFE		0x1u
+#endif
 
 // A frame's tone decisions kept for a repair when its FCS fails: the tone before it, the frame and the closing flag,
 // up to AFSK_FIX_BITS (a Locator or position packet, not every frame AX.25 allows), and its least sure decisions
@@ -49,12 +61,11 @@ typedef void (*afsk_frame_fn)(const uint8_t *frame, size_t n, void *ctx);
 #define AFSK_FIX_BITS		1280u
 #endif
 #ifndef AFSK_FIX_WEAK
-#define AFSK_FIX_WEAK		4u
+#define AFSK_FIX_WEAK		8u
 #endif
 
 // One decision path: its correlators, clock and HDLC decoder
 typedef struct {
-	int32_t hp_x[2], hp_y[2];	// the input high pass's two stages (the high passed path)
 	int32_t ring[4][AFSK_WIN_MAX];	// x cos / x sin for mark, then space
 	int32_t sum[4];
 	uint32_t peak_mark, peak_space;
@@ -78,6 +89,7 @@ typedef struct {
 	uint8_t decay_shift;
 	int32_t pll_step;
 	int32_t hp_a;			// the high pass stages: y = a (y + x - x[-1]), a in Q15
+	int32_t hp_x[2], hp_y[2];	// their state (the high passed paths share it)
 	afsk_path_t path[AFSK_PATHS];
 	uint8_t last_fcs[2];		// the last frame delivered, so the other path's copy of it is dropped
 	size_t last_len;
